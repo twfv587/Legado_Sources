@@ -1,0 +1,56 @@
+{
+  "bookSourceComment": "Javchu视频源：使用图片代理解决封面不显示问题。",
+  "bookSourceGroup": "视频",
+  "bookSourceName": "Javchu视频",
+  "bookSourceType": 4,
+  "bookSourceUrl": "https://javchu.com/",
+  "bookUrlPattern": "https?://(www\\.)?javchu\\.com/watch\\?v=\\d+.*",
+  "customButton": false,
+  "customOrder": 15,
+  "enabled": true,
+  "enabledCookieJar": true,
+  "enabledExplore": true,
+  "eventListener": false,
+  "exploreUrl": "日本AV::https://javchu.com/search?genre=%E6%97%A5%E6%9C%ACAV&page={{page}}\n中文字幕::https://javchu.com/search?tags%5B%5D=%E4%B8%AD%E6%96%87%E5%AD%97%E5%B9%95&page={{page}}\n素人业余::https://javchu.com/search?genre=%E7%B4%A0%E4%BA%BA%E6%A5%AD%E9%A4%98&page={{page}}\n高清无码::https://javchu.com/search?genre=%E9%AB%98%E6%B8%85%E7%84%A1%E7%A2%BC&page={{page}}\nAI解码::https://javchu.com/search?genre=AI%E8%A7%A3%E7%A2%BC&page={{page}}\n国产AV::https://javchu.com/search?genre=%E5%9C%8B%E7%94%A2AV&page={{page}}\n国产素人::https://javchu.com/search?genre=%E5%9C%8B%E7%94%A2%E7%B4%A0%E4%BA%BA&page={{page}}",
+  "header": "{\"User-Agent\":\"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36\"}",
+  "lastUpdateTime": 1794273636666,
+  "respondTime": 180000,
+  "ruleBookInfo": {
+    "author": "meta[name='author']@content||.subtitle a@text",
+    "coverUrl": "meta[property='og:image']@content@js:'https://wsrv.nl/?url=' + encodeURIComponent(result)",
+    "intro": "meta[name='description']@content",
+    "kind": "meta[name='keywords']@content",
+    "name": "meta[property='og:title']@content||meta[name='title']@content||title@text",
+    "tocUrl": "@js:baseUrl"
+  },
+  "ruleContent": {
+    "content": "link[rel='preload'][as='video']@href||video@src||video source@src||source@src"
+  },
+  "ruleExplore": {
+    "author": ".subtitle a@text",
+    "bookList": ".video-item-container:has(a.video-link[href*=watch]):has(.duration)",
+    "bookUrl": "a.video-link@href",
+    "coverUrl": "img.main-thumb@src@js:'https://wsrv.nl/?url=' + encodeURIComponent(result)",
+    "intro": ".stats-container@text",
+    "kind": ".subtitle-time@text",
+    "lastChapter": ".duration@text",
+    "name": ".title@text"
+  },
+  "ruleSearch": {
+    "author": ".subtitle a@text",
+    "bookList": ".video-item-container:has(a.video-link[href*=watch]):has(.duration)",
+    "bookUrl": "a.video-link@href",
+    "coverUrl": "img.main-thumb@src@js:'https://wsrv.nl/?url=' + encodeURIComponent(result)",
+    "intro": ".stats-container@text",
+    "kind": ".subtitle-time@text",
+    "lastChapter": ".duration@text",
+    "name": ".title@text"
+  },
+  "ruleToc": {
+    "chapterList": "@js:[baseUrl]",
+    "chapterName": "@js:'在线播放'",
+    "chapterUrl": "@js:result"
+  },
+  "searchUrl": "https://javchu.com/search?query={{key}}&page={{page}}",
+  "weight": 0
+}
