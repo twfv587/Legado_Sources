@@ -1,0 +1,48 @@
+{
+  "bookSourceComment": "// Error: timeout\n\nCosplayTele写真视频综合源：发现、搜索、详情页APP播放器按钮、单章节目录与作者提取",
+  "bookSourceGroup": "图片",
+  "bookSourceName": "CosplayTele",
+  "bookSourceType": 2,
+  "bookSourceUrl": "https://cosplaytele.com/",
+  "customButton": false,
+  "customOrder": 12,
+  "enabled": true,
+  "enabledCookieJar": true,
+  "enabledExplore": true,
+  "eventListener": false,
+  "exploreUrl": "@js:\nvar b='https://cosplaytele.com/';\nvar a=[];\nvar push=function(title,url){a.push({title:title,url:url,style:{layout_flexGrow:1,layout_flexBasisPercent:0.5}})};\npush('最新作品',b+'page/{{page}}/');\npush('未知角色',b+'category/unknown-cosplayer/page/{{page}}/');\npush('角色扮演',b+'category/cosplay/page/{{page}}/');\npush('Cosplay全裸',b+'category/cosplay-nudee/page/{{page}}/');\npush('CosplayEro',b+'category/cosplay-ero/page/{{page}}/');\npush('Cosplay视频',b+'category/video-cosplayyy/page/{{page}}/');\npush('今日排行',b+'24-hours/page/{{page}}/');\npush('三日排行',b+'3-day/page/{{page}}/');\npush('七日排行',b+'7-day/page/{{page}}/');\nJSON.stringify(a)",
+  "header": "User-Agent: Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36",
+  "lastUpdateTime": 1793498283844,
+  "respondTime": 180000,
+  "ruleBookInfo": {
+    "author": "article .entry-content p@text##(?s).*?Cosplayer: *(.*?) *Character:.*##$1",
+    "coverUrl": "article .entry-content img@data-src",
+    "intro": "@js:\nvar frames = java.getElements('iframe');\nvar embedUrl = '';\n\nfor (var i = 0; i < frames.size(); i++) {\n    var src = String(frames.get(i).attr('src') || '').trim();\n    if (src.toLowerCase().indexOf('cossora.stream/embed/') >= 0) {\n        embedUrl = src;\n        break;\n    }\n}\n\nvar out = '<useweb><html><head>' +\n    '<meta charset=\"UTF-8\">' +\n    '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">' +\n    '<style>' +\n    '*{box-sizing:border-box}' +\n    'html,body{margin:0;padding:0;width:100%;font-family:sans-serif}' +\n    // 去掉了 body 的 padding，让画面铺得更满\n    'body{padding:0; background:#fff;}' +\n    // 按钮改造成了和播放器一模一样大的巨型方块\n    '.play{' +\n        'display:flex;' +\n        'flex-direction:column;' +\n        'align-items:center;' +\n        'justify-content:center;' +\n        'width:100%;' +\n        'height:143vw;' +\n        'min-height:429px;' +\n        'max-height:1100px;' +\n        'margin:14px 0;' +\n        'border:0;' +\n        'border-radius:12px;' +\n        'background:#1677ff;' +\n        'color:white;' +\n        'text-decoration:none;' +\n        'font-size:24px;' +\n        'font-weight:bold;' +\n    '}' +\n    // 播放器样式保持一致\n    '.player{' +\n        'display:block;' +\n        'width:100%;' +\n        'height:143vw;' +\n        'min-height:429px;' +\n        'max-height:1100px;' +\n        'border:0;' +\n        'border-radius:12px;' +\n        'background:#000;' +\n        'margin:14px 0;' +\n    '}' +\n    '.tip{' +\n        'font-size:13px;' +\n        'color:#888;' +\n        'line-height:1.7;' +\n        'text-align:center;' +\n        'margin:10px 0;' +\n    '}' +\n    '</style></head><body>';\n\nif (embedUrl) {\n    var safeEmbedUrl = embedUrl\n        .replace(/&/g, '&amp;')\n        .replace(/\"/g, '&quot;')\n        .replace(/</g, '&lt;');\n\n    var iframeHtml =\n        '<iframe class=\"player\" src=\"' + safeEmbedUrl + '\" ' +\n        'allow=\"autoplay; fullscreen; picture-in-picture\" ' +\n        'allowfullscreen=\"allowfullscreen\" ' +\n        'webkitallowfullscreen=\"webkitallowfullscreen\" ' +\n        'scrolling=\"no\"></iframe>';\n\n    // 按钮内容\n    out += '<a class=\"play\" href=\"javascript:void(0)\" ' +\n        'onclick=\\'try{' +\n        'var area=document.getElementById(\"playerArea\");' +\n        'if(area && !area.getAttribute(\"data-loaded\")){' +\n        'area.setAttribute(\"data-loaded\",\"1\");' +\n        'area.innerHTML=' + JSON.stringify(iframeHtml) + ';' +\n        'this.style.display=\"none\";' +\n        '}' +\n        'return false;' +\n        '}catch(e){return false;}\\'>' +\n        '<span>▶ 简介区播放</span>' +\n        '<span style=\"font-size:14px;font-weight:normal;margin-top:10px;opacity:0.8;\">(点击后变为视频)</span>' +\n        '</a>';\n\n    out += '<div id=\"playerArea\"></div>';\n} else {\n    out += '<div class=\"tip\">未找到 Cossora 嵌入地址，请确认当前作品页面包含 cossora.stream/embed/ 的 iframe。</div>';\n}\n\nout += '</body></html></useweb>';\nout;",
+    "kind": "article .entry-categories a@text",
+    "name": "h1@text",
+    "tocUrl": "@js:String(baseUrl||'')"
+  },
+  "ruleContent": {
+    "content": "article .entry-content@html"
+  },
+  "ruleExplore": {
+    "bookList": ".box",
+    "bookUrl": "h5 a@href",
+    "coverUrl": "img@src##img@data-src",
+    "name": "h5 a@text"
+  },
+  "ruleSearch": {
+    "bookList": ".box.box-blog-post",
+    "bookUrl": "h5.post-title a@href",
+    "coverUrl": ".box-image img@src##.box-image img@data-src",
+    "intro": "@js:\nvar frames = java.getElements('iframe');\nvar embedUrl = '';\n\nfor (var i = 0; i < frames.size(); i++) {\n    var src = String(frames.get(i).attr('src') || '').trim();\n    if (src.toLowerCase().indexOf('cossora.stream/embed/') >= 0) {\n        embedUrl = src;\n        break;\n    }\n}\n\nvar out = '<useweb><html><head>' +\n    '<meta charset=\"UTF-8\">' +\n    '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">' +\n    '<style>' +\n    '*{box-sizing:border-box}' +\n    'html,body{margin:0;padding:0;width:100%;font-family:sans-serif}' +\n    'body{padding:0; background:#fff;}' +\n    '.play{' +\n        'display:flex;' +\n        'flex-direction:column;' +\n        'align-items:center;' +\n        'justify-content:center;' +\n        'width:100%;' +\n        'height:157.3vw;' +       // 原 143vw 增加 10%\n        'min-height:472px;' +     // 原 429px 增加 10%\n        'max-height:1210px;' +    // 原 1100px 增加 10%\n        'margin:14px 0;' +\n        'border:0;' +\n        'border-radius:12px;' +\n        'background:#1677ff;' +\n        'color:white;' +\n        'text-decoration:none;' +\n        'font-size:24px;' +\n        'font-weight:bold;' +\n    '}' +\n    '.player{' +\n        'display:block;' +\n        'width:100%;' +\n        'height:157.3vw;' +       // 和按钮保持一致\n        'min-height:472px;' +     // 和按钮保持一致\n        'max-height:1210px;' +    // 和按钮保持一致\n        'border:0;' +\n        'border-radius:12px;' +\n        'background:#000;' +\n        'margin:14px 0;' +\n    '}' +\n    '.tip{' +\n        'font-size:13px;' +\n        'color:#888;' +\n        'line-height:1.7;' +\n        'text-align:center;' +\n        'margin:10px 0;' +\n    '}' +\n    '</style></head><body>';\n\nif (embedUrl) {\n    var safeEmbedUrl = embedUrl\n        .replace(/&/g, '&amp;')\n        .replace(/\"/g, '&quot;')\n        .replace(/</g, '&lt;');\n\n    var iframeHtml =\n        '<iframe class=\"player\" src=\"' + safeEmbedUrl + '\" ' +\n        'allow=\"autoplay; fullscreen; picture-in-picture\" ' +\n        'allowfullscreen=\"allowfullscreen\" ' +\n        'webkitallowfullscreen=\"webkitallowfullscreen\" ' +\n        'scrolling=\"no\"></iframe>';\n\n    out += '<a class=\"play\" href=\"javascript:void(0)\" ' +\n        'onclick=\\'try{' +\n        'var area=document.getElementById(\"playerArea\");' +\n        'if(area && !area.getAttribute(\"data-loaded\")){' +\n        'area.setAttribute(\"data-loaded\",\"1\");' +\n        'area.innerHTML=' + JSON.stringify(iframeHtml) + ';' +\n        'this.style.display=\"none\";' +\n        '}' +\n        'return false;' +\n        '}catch(e){return false;}\\'>' +\n        '<span>▶ 简介区播放</span>' +\n        '<span style=\"font-size:14px;font-weight:normal;margin-top:10px;opacity:0.8;\">(点击后变为视频)</span>' +\n        '</a>';\n\n    out += '<div id=\"playerArea\"></div>';\n} else {\n    out += '<div class=\"tip\">未找到 Cossora 嵌入地址，请确认当前作品页面包含 cossora.stream/embed/ 的 iframe。</div>';\n}\n\nout += '</body></html></useweb>';\nout;",
+    "name": "h5.post-title a@text"
+  },
+  "ruleToc": {
+    "chapterList": "article .entry-content",
+    "chapterName": "@js:'在线播放'",
+    "chapterUrl": "@js:String(baseUrl||'')"
+  },
+  "searchUrl": "https://cosplaytele.com/?s={{key}}",
+  "weight": 0
+}
