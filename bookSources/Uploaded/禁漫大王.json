@@ -1,0 +1,45 @@
+{
+  "bookSourceGroup": "漫画",
+  "bookSourceName": "🎨🔞禁漫大王",
+  "bookSourceType": 2,
+  "bookSourceUrl": "https://jmdw7.com/",
+  "customButton": false,
+  "customOrder": 28,
+  "enabled": true,
+  "enabledCookieJar": false,
+  "enabledExplore": true,
+  "eventListener": false,
+  "exploreUrl": "[{\"title\":\"韩漫\",\"url\":\"https://jmdw7.com/sort/%E9%9F%A9%E6%BC%AB/ob/time/st/all/page/{{page}}\",\"style\":{\"layout_flexBasisPercent\":0.2,\"layout_flexGrow\":1}},{\"title\":\"日漫\",\"url\":\"https://jmdw7.com/sort/%E6%97%A5%E6%BC%AB/ob/time/st/all/page/{{page}}\",\"style\":{\"layout_flexBasisPercent\":0.2,\"layout_flexGrow\":1}},{\"title\":\"3D漫画\",\"url\":\"https://jmdw7.com/sort/3D%E6%BC%AB%E7%94%BB/ob/time/st/all/page/{{page}}\",\"style\":{\"layout_flexBasisPercent\":0.25,\"layout_flexGrow\":1}},{\"title\":\"美女\",\"url\":\"https://jmdw7.com/sort/%E7%BE%8E%E5%A5%B3/ob/time/st/all/page/{{page}}\",\"style\":{\"layout_flexBasisPercent\":0.2,\"layout_flexGrow\":1}},{\"title\":\"短篇\",\"url\":\"https://jmdw7.com/sort/%E7%9F%AD%E7%AF%87/ob/time/st/all/page/{{page}}\",\"style\":{\"layout_flexBasisPercent\":0.2,\"layout_flexGrow\":1}}]",
+  "lastUpdateTime": 1792579774947,
+  "respondTime": 2746,
+  "ruleBookInfo": {
+    "author": "class.product-excerpt.0@a@text",
+    "coverUrl": "class.product-header@img@src",
+    "intro": "class.product-excerpt.3@span@text",
+    "kind": "class.product-excerpt.1@a@text"
+  },
+  "ruleContent": {
+    "content": "class.container@img@html",
+    "imageStyle": "FULL"
+  },
+  "ruleExplore": {
+    "bookList": "class.lists-content@li",
+    "bookUrl": "h2@a@href",
+    "coverUrl": "a.0@img@src",
+    "name": "h2@a@text"
+  },
+  "ruleSearch": {
+    "bookList": "class.lists-content@li",
+    "bookUrl": "h2@a@href",
+    "checkKeyWord": "我的",
+    "coverUrl": "a.0@img@src",
+    "name": "h2@text"
+  },
+  "ruleToc": {
+    "chapterList": "class.playlist clearfix@li",
+    "chapterName": "a@text",
+    "chapterUrl": "a@href"
+  },
+  "searchUrl": "/cata.php,{\n  \"body\": \"key={{key}}&page={{page}}\",\n  \"charset\": \"UTF-8\",\n  \"method\": \"POST\"\n}",
+  "weight": 0
+}
