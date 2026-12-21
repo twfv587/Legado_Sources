@@ -1,0 +1,17 @@
+{
+  "name": "威风的 Hentai-Park 插件仓库",
+  "apiVersion": 2,
+  "sources": [
+    {
+      "key": "pornhub6",
+      "name": "Pornhub6",
+      "version": "0.0.2",
+      "minAppVersion": "0.13.6",
+      "type": "video",
+      "category": "adult",
+      "description": "Pornhub6 镜像站，支持推荐、搜索和多清晰度播放",
+      "file": "pornhub6.js",
+      "apiVersion": 2
+    }
+  ]
+}
