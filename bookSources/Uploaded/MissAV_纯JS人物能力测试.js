@@ -3,7 +3,7 @@
  *
  * 本文件以 Legado_Max 的 js_source_template.js 为基础。
  * 传统入口：search / explore / getBookInfo / getChapters / getContent
- * 拟新增人物入口：getProfileCapabilities / getProfileList / getProfile / getProfileWorks
+ * 人物入口：getProfileCapabilities / getProfileList / getProfile / getProfileWorks
  *
  * 注意：
  * 1. 人物接口按 legado.profile v1 实现，用于验证 App 的可选人物能力接入。
@@ -18,7 +18,7 @@ var config = {
     bookSourceName: "MissAV 纯JS人物能力测试",
     bookSourceType: 4,
     bookSourceGroup: "视频/纯JS测试",
-    bookSourceComment: "独立纯JS测试源；人物接口为待App实现的协议草案。",
+    bookSourceComment: "独立纯JS测试源；用于验证 App 的 legado.profile v1 人物能力。",
     header: JSON.stringify({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -323,7 +323,7 @@ function getContent(chapter, book, nextChapterUrl) {
 /* ------------------------- 人物能力协议草案 ------------------------- */
 
 /**
- * App 未来可通过调用此函数读取能力声明。
+ * App 通过调用此函数读取书源能力声明。
  * 未声明或函数不存在的旧 JS 书源必须继续走原有作品解析链路。
  */
 function getProfileCapabilities() {
