@@ -6,10 +6,11 @@
  * 拟新增人物入口：getProfileCapabilities / getProfileList / getProfile / getProfileWorks
  *
  * 注意：
- * 1. 人物接口是本测试源提出的协议草案，当前 App 尚未实现，不代表现在导入即可显示人物列表。
- * 2. 人物目录与作品探索分开返回，绝不把 Profile 伪装成 SearchBook。
- * 3. 只声明网站真实页面能提供的数据；字段缺失时返回 null 或省略。
- * 4. 该测试源不修改原 missav.json。
+ * 1. 人物接口按 legado.profile v1 实现，用于验证 App 的可选人物能力接入。
+ * 2. 作品详情会把网站真实演员主页链接写入 Book.variable，供作者/演员入口跳转。
+ * 3. 人物目录与作品探索分开返回，绝不把 Profile 伪装成 SearchBook。
+ * 4. 只声明网站页面实际提供的数据；字段缺失时返回 null 或省略。
+ * 5. 该测试源不修改原 missav.json。
  */
 
 var config = {
@@ -186,8 +187,20 @@ function getBookInfo(book) {
     if (ogImage) cover = absoluteUrl(ogImage.attr("content"));
 
     var author = "";
-    var authorLink = doc.selectFirst("a[href*=/cn/actresses/]");
-    if (authorLink) author = textOf(authorLink);
+    var actorNames = [];
+    var profileVariables = {};
+    var authorLinks = doc.select("a[href*=/cn/actresses/]");
+    for (var i = 0; i < authorLinks.size(); i++) {
+        var link = authorLinks.get(i);
+        var actorName = textOf(link);
+        var actorUrl = absoluteUrl(link.attr("href"));
+        if (!actorName || !actorUrl || actorNames.indexOf(actorName) >= 0) continue;
+        if (!/\/cn\/actresses\/[^/?#]+/i.test(actorUrl)) continue;
+        actorNames.push(actorName);
+        profileVariables["profileUrl:" + actorName] = actorUrl;
+        if (!author) author = actorName;
+    }
+    if (author) profileVariables.profileUrl = profileVariables["profileUrl:" + author];
 
     var description = "";
     var descriptionNode = doc.selectFirst(".videoDescription, .description, .intro");
@@ -197,12 +210,20 @@ function getBookInfo(book) {
         if (metaDescription) description = String(metaDescription.attr("content") || "");
     }
 
+    var existingKind = String(book.kind || "").trim();
+    var actorKind = actorNames.length ? "演员: " + actorNames.join(", ") : "";
+    var kind = actorKind
+        ? actorKind + (existingKind ? " | " + existingKind : "")
+        : existingKind;
+
     return {
         name: title || String(book.name || ""),
         author: author,
+        kind: kind,
         intro: description,
         coverUrl: cover,
         tocUrl: absoluteUrl(url),
+        variable: profileVariables,
         type: 4
     };
 }
