@@ -1,0 +1,495 @@
+/**
+ * MissAV 纯 JavaScript 单文件书源（统一人物能力测试稿）
+ *
+ * 本文件以 Legado_Max 的 js_source_template.js 为基础。
+ * 传统入口：search / explore / getBookInfo / getChapters / getContent
+ * 拟新增人物入口：getProfileCapabilities / getProfileList / getProfile / getProfileWorks
+ *
+ * 注意：
+ * 1. 人物接口是本测试源提出的协议草案，当前 App 尚未实现，不代表现在导入即可显示人物列表。
+ * 2. 人物目录与作品探索分开返回，绝不把 Profile 伪装成 SearchBook。
+ * 3. 只声明网站真实页面能提供的数据；字段缺失时返回 null 或省略。
+ * 4. 该测试源不修改原 missav.json。
+ */
+
+var config = {
+    bookSourceUrl: "https://www.missav09.com/",
+    bookSourceName: "MissAV 纯JS人物能力测试",
+    bookSourceType: 4,
+    bookSourceGroup: "视频/纯JS测试",
+    bookSourceComment: "独立纯JS测试源；人物接口为待App实现的协议草案。",
+    header: JSON.stringify({
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Referer": "https://www.missav09.com/"
+    }),
+    enabledCookieJar: true,
+    enabledExplore: true,
+    exploreUrl: [
+        { title: "最近更新", url: "https://www.missav09.com/cn/new", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "新作上市", url: "https://www.missav09.com/cn/release", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "今日热门", url: "https://www.missav09.com/cn/today-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "本周热门", url: "https://www.missav09.com/cn/weekly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "本月热门", url: "https://www.missav09.com/cn/monthly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } }
+    ],
+    lastUpdateTime: Date.now()
+};
+
+var Jsoup = org.jsoup.Jsoup;
+
+/* ------------------------- 通用工具 ------------------------- */
+
+function baseUrl() {
+    return String(config.bookSourceUrl || "https://www.missav09.com/").replace(/\/+$/, "");
+}
+
+function absoluteUrl(value) {
+    var url = String(value || "").trim();
+    if (!url) return "";
+    if (/^https?:\/\//i.test(url)) return url;
+    if (url.indexOf("//") === 0) return "https:" + url;
+    if (url.charAt(0) === "/") return baseUrl() + url;
+    return baseUrl() + "/" + url;
+}
+
+function requestHtml(url) {
+    var response = String(java.ajax(absoluteUrl(url)) || "");
+    if (response.indexOf("http-equiv=\"refresh\"") >= 0) {
+        var match = response.match(/url=['"]?([^'"]+)['"]?/i);
+        if (match && match[1]) response = String(java.ajax(absoluteUrl(match[1])) || "");
+    }
+    return response;
+}
+
+function textOf(element) {
+    return element ? String(element.text() || "").replace(/\s+/g, " ").trim() : "";
+}
+
+function attrOf(element, names) {
+    if (!element) return "";
+    for (var i = 0; i < names.length; i++) {
+        var value = String(element.attr(names[i]) || "").trim();
+        if (value) return value;
+    }
+    return "";
+}
+
+function pageUrl(url, page) {
+    var value = absoluteUrl(url);
+    value = value.replace(/([?&])page=\d+/i, "$1").replace(/[?&]$/, "");
+    if (Number(page) > 1) value += (value.indexOf("?") >= 0 ? "&" : "?") + "page=" + Number(page);
+    return value;
+}
+
+function pageNumber(url, fallback) {
+    var match = String(url || "").match(/[?&]page=(\d+)/i);
+    return match ? parseInt(match[1], 10) : (fallback || 1);
+}
+
+function findNextPage(doc, currentUrl, currentPage) {
+    var links = doc.select("a[rel=next][href], .pagination a[href], nav a[href], a[aria-label*=Next][href]");
+    for (var i = 0; i < links.size(); i++) {
+        var link = links.get(i);
+        var href = absoluteUrl(link.attr("href"));
+        if (!href) continue;
+        var number = pageNumber(href, 0);
+        var label = textOf(link);
+        if (number === currentPage + 1 || /^(下一页|next|›|»|>)$/i.test(label)) return href;
+    }
+    return "";
+}
+
+function getImage(element) {
+    var img = element ? element.selectFirst("img") : null;
+    if (!img) return "";
+    var value = attrOf(img, ["data-src", "data-original", "data-image", "src"]);
+    if (!value || value.indexOf("data:image") === 0 || value.indexOf("placeholder") >= 0) return "";
+    return absoluteUrl(value);
+}
+
+/* ------------------------- 作品列表解析 ------------------------- */
+
+function parseWorkList(html, sourcePageUrl) {
+    var doc = Jsoup.parse(String(html || ""), absoluteUrl(sourcePageUrl));
+    var links = doc.select("a[href]");
+    var items = [];
+    var seen = {};
+
+    for (var i = 0; i < links.size(); i++) {
+        var a = links.get(i);
+        var href = absoluteUrl(a.attr("href"));
+        if (!href) continue;
+
+        var path = href.replace(/^https?:\/\/[^/]+/i, "").split("?")[0];
+        if (/\/actresses\//i.test(path)) continue;
+        if (!/^\/cn\/[a-z0-9]+(?:-[a-z0-9]+)*-\d{2,}(?:-[a-z0-9]+)*\/?$/i.test(path)) continue;
+
+        var key = path.toLowerCase();
+        if (seen[key]) continue;
+
+        var title = textOf(a);
+        if (!title) {
+            var titleNode = a.selectFirst("h4, h3, .text-secondary");
+            title = textOf(titleNode);
+        }
+        if (!title || title.length < 2) continue;
+
+        var cover = getImage(a);
+        if (!cover) {
+            var parent = a.parent();
+            if (parent) cover = getImage(parent);
+        }
+
+        var code = path.split("/").pop().replace(/-?(chinese-subtitle|uncensored-leak)$/i, "");
+        var kind = "";
+        if (/chinese-subtitle/i.test(path)) kind = "中文字幕";
+        else if (/uncensored-leak/i.test(path)) kind = "无码流出";
+
+        seen[key] = true;
+        items.push({
+            name: title,
+            bookUrl: href,
+            coverUrl: cover,
+            author: "",
+            kind: kind,
+            type: 4,
+            variable: { videoCode: code }
+        });
+    }
+    return items;
+}
+
+function search(key, page) {
+    var url = baseUrl() + "/cn/search/" + encodeURIComponent(String(key || "").trim());
+    return parseWorkList(requestHtml(pageUrl(url, page || 1)), url);
+}
+
+function explore(url, page) {
+    var target = pageUrl(url, page || 1);
+    if (/\/cn\/actresses(?:\/|$)/i.test(target)) {
+        throw "人物目录必须通过 getProfileList 读取，不能进入作品 explore 链路";
+    }
+    return parseWorkList(requestHtml(target), target);
+}
+
+/* ------------------------- 作品详情与播放 ------------------------- */
+
+function getBookInfo(book) {
+    var url = String(book.bookUrl || "");
+    var html = requestHtml(url);
+    var doc = Jsoup.parse(html, absoluteUrl(url));
+
+    var title = textOf(doc.selectFirst("h1"));
+    var cover = "";
+    var ogImage = doc.selectFirst("meta[property=og:image]");
+    if (ogImage) cover = absoluteUrl(ogImage.attr("content"));
+
+    var author = "";
+    var authorLink = doc.selectFirst("a[href*=/cn/actresses/]");
+    if (authorLink) author = textOf(authorLink);
+
+    var description = "";
+    var descriptionNode = doc.selectFirst(".videoDescription, .description, .intro");
+    if (descriptionNode) description = textOf(descriptionNode);
+    if (!description) {
+        var metaDescription = doc.selectFirst("meta[name=description]");
+        if (metaDescription) description = String(metaDescription.attr("content") || "");
+    }
+
+    return {
+        name: title || String(book.name || ""),
+        author: author,
+        intro: description,
+        coverUrl: cover,
+        tocUrl: absoluteUrl(url),
+        type: 4
+    };
+}
+
+function decodePlayer(html) {
+    var pattern = /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*d\s*\)\s*\{[\s\S]*?\}\s*\(\s*'((?:\\.|[^'])*)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'((?:\\.|[^'])*)'\s*\.split\(\s*'\|'\s*\)/;
+    var match = String(html || "").match(pattern);
+    if (!match) return "";
+
+    var packed = match[1].replace(/\\'/g, "'");
+    var radix = parseInt(match[2], 10);
+    var count = parseInt(match[3], 10);
+    var keys = match[4].split("|");
+
+    function word(number) {
+        var result = "";
+        do {
+            result = "0123456789abcdefghijklmnopqrstuvwxyz".charAt(number % radix) + result;
+            number = Math.floor(number / radix);
+        } while (number > 0);
+        return result;
+    }
+
+    for (var i = count - 1; i >= 0; i--) {
+        if (!keys[i]) continue;
+        var token = word(i);
+        packed = packed.replace(new RegExp("\\b" + token + "\\b", "g"), keys[i]);
+    }
+    return packed;
+}
+
+function playerSources(html, referer) {
+    var decoded = decodePlayer(html);
+    if (!decoded) throw "MissAV：播放器脚本解密失败";
+
+    function findSource(name) {
+        var pattern = new RegExp("(?:var\\s+)?" + name + "\\s*=\\s*['\"]([^'\"]+)['\"]", "i");
+        var match = decoded.match(pattern);
+        return match ? match[1] : "";
+    }
+
+    function proxyUrl(value) {
+        var url = String(value || "").replace(/\\\//g, "/").replace(/&amp;/g, "&");
+        if (!/^https?:\/\//i.test(url)) return "";
+        if (url.indexOf("/jmpres/") >= 0) return url;
+        return url.replace(/^https:\/\/((?:[a-z0-9-]+\.)+[a-z]{2,})\//i, baseUrl() + "/jmpres/$1/");
+    }
+
+    var candidates = [
+        { label: "1080P", url: proxyUrl(findSource("source1280")) },
+        { label: "720P", url: proxyUrl(findSource("source842")) },
+        { label: "默认", url: proxyUrl(findSource("source")) }
+    ];
+
+    var result = [];
+    var seen = {};
+    for (var i = 0; i < candidates.length; i++) {
+        var value = candidates[i].url;
+        if (!value || !/\.m3u8(?:\?|$)/i.test(value) || seen[value]) continue;
+        seen[value] = true;
+        result.push({ label: candidates[i].label, url: value });
+    }
+    if (!result.length) throw "MissAV：没有提取到有效的 HLS 地址";
+    return result;
+}
+
+function getChapters(book) {
+    var url = String(book.bookUrl || "");
+    var html = requestHtml(url);
+    var sources = playerSources(html, url);
+    var chosen = sources[0];
+    return [{
+        title: "在线播放（" + chosen.label + "）",
+        url: absoluteUrl(url),
+        resourceUrl: chosen.url,
+        tag: chosen.label
+    }];
+}
+
+function getContent(chapter, book, nextChapterUrl) {
+    var resource = String(chapter.resourceUrl || "");
+    if (resource) return resource;
+    throw "MissAV：当前章节没有可用的视频资源地址";
+}
+
+/* ------------------------- 人物能力协议草案 ------------------------- */
+
+/**
+ * App 未来可通过调用此函数读取能力声明。
+ * 未声明或函数不存在的旧 JS 书源必须继续走原有作品解析链路。
+ */
+function getProfileCapabilities() {
+    return {
+        protocol: "legado.profile",
+        version: 1,
+        capabilities: {
+            profileList: true,
+            profileDetail: true,
+            profileWorks: true
+        },
+        directories: [
+            {
+                id: "actress-ranking",
+                title: "女优排行",
+                url: baseUrl() + "/cn/actresses/ranking",
+                itemType: "profile"
+            },
+            {
+                id: "actress-filter",
+                title: "女优筛选",
+                url: baseUrl() + "/cn/actresses",
+                itemType: "profile",
+                filters: [
+                    { key: "height", label: "身高", type: "select", values: ["不限", "131-135cm", "136-140cm", "141-145cm", "146-150cm", "151-155cm", "156-160cm", "161-165cm", "166-170cm", "171-175cm", "176-180cm"] },
+                    { key: "cup", label: "罩杯", type: "select", values: ["不限", "A罩杯", "B罩杯", "C罩杯", "D罩杯", "E罩杯", "F罩杯", "G罩杯", "H罩杯"] },
+                    { key: "age", label: "年龄", type: "select", values: ["不限", "0-20", "20-30", "30-40", "40-50", "50-60", "60-99"] },
+                    { key: "debut", label: "出道年份", type: "select", values: ["不限", "2025以前", "2024以前", "2023以前", "2022以前", "2021以前", "2020以前", "2019以前", "2018以前", "2017以前", "2016以前", "2015以前"] },
+                    { key: "sort", label: "排序", type: "select", values: ["影片最多", "最新出道"] }
+                ]
+            }
+        ]
+    };
+}
+
+function profileListUrl(url, page, filters) {
+    var target = absoluteUrl(url);
+    filters = filters || {};
+    if (/\/cn\/actresses\/?$/i.test(target)) {
+        var params = [];
+        var height = String(filters.height || "不限");
+        var cup = String(filters.cup || "不限");
+        var age = String(filters.age || "不限");
+        var debut = String(filters.debut || "不限");
+        var sort = String(filters.sort || "影片最多");
+
+        if (height !== "不限") params.push("height=" + encodeURIComponent(height.replace(/cm/gi, "")));
+        if (cup !== "不限") params.push("cup=" + encodeURIComponent(cup.replace(/罩杯/g, "")));
+        if (age !== "不限") params.push("age=" + encodeURIComponent(age));
+        if (debut !== "不限") {
+            var year = debut.match(/\d{4}/);
+            if (year) params.push("debut=" + year[0]);
+        }
+        params.push("sort=" + (sort === "最新出道" ? "debut" : "videos"));
+        target = baseUrl() + "/cn/actresses?" + params.join("&");
+    }
+    return pageUrl(target, page || 1);
+}
+
+function parseProfileList(html, sourcePageUrl, page) {
+    var doc = Jsoup.parse(String(html || ""), absoluteUrl(sourcePageUrl));
+    var links = doc.select("a[href*=/actresses/]");
+    var items = [];
+    var seen = {};
+
+    for (var i = 0; i < links.size(); i++) {
+        var a = links.get(i);
+        var profileUrl = absoluteUrl(a.attr("href"));
+        var path = profileUrl.replace(/^https?:\/\/[^/]+/i, "").split("?")[0].replace(/\/+$/, "");
+        if (!/\/cn\/actresses\/[^/]+$/i.test(path) || /\/ranking$/i.test(path)) continue;
+
+        var id = path.substring(path.lastIndexOf("/") + 1);
+        if (!id || seen[id.toLowerCase()]) continue;
+
+        var heading = a.selectFirst("h4, h3, .text-nord13");
+        var name = textOf(heading) || textOf(a);
+        name = name.replace(/\d+\s*条影片/g, "").trim();
+        if (!name || name.length > 80) continue;
+
+        var avatar = getImage(a);
+        if (!avatar && a.parent()) avatar = getImage(a.parent());
+
+        var cardText = textOf(a.parent()) + " " + textOf(a.parent() ? a.parent().parent() : null);
+        var countMatch = cardText.match(/([\d,]+)\s*条影片/);
+        var debutMatch = cardText.match(/(\d{4})\s*出道/);
+
+        var profile = {
+            sourceProfileId: id,
+            name: name,
+            profileUrl: profileUrl
+        };
+        if (avatar) profile.avatarUrl = avatar;
+        if (countMatch) profile.workCount = parseInt(countMatch[1].replace(/,/g, ""), 10);
+        if (debutMatch) profile.extraInfo = { debut: debutMatch[1] };
+
+        seen[id.toLowerCase()] = true;
+        items.push(profile);
+    }
+    return items;
+}
+
+/**
+ * 人物目录列表。
+ * @param url 目录声明中的 URL
+ * @param page 页码，从 1 开始
+ * @param filters 筛选键值对象
+ * @param cursor 可选的来源下一页 URL
+ * @return {items:[Profile], page:number, nextPageUrl:string|null, hasNext:boolean}
+ */
+function getProfileList(url, page, filters, cursor) {
+    var currentPage = Number(page || 1);
+    var target = cursor ? absoluteUrl(cursor) : profileListUrl(url, currentPage, filters);
+    var html = requestHtml(target);
+    var doc = Jsoup.parse(html, target);
+    var items = parseProfileList(html, target, currentPage);
+    var next = findNextPage(doc, target, currentPage);
+    return {
+        items: items,
+        page: currentPage,
+        nextPageUrl: next || null,
+        hasNext: !!next
+    };
+}
+
+/**
+ * 人物主页资料。
+ * @param profile 至少包含 profileUrl；可同时携带列表页已解析字段
+ * @return Profile；网站未提供的字段省略
+ */
+function getProfile(profile) {
+    profile = profile || {};
+    var url = absoluteUrl(profile.profileUrl || profile.url || "");
+    if (!url) throw "MissAV：人物主页地址缺失";
+
+    var html = requestHtml(url);
+    var doc = Jsoup.parse(html, url);
+    var title = textOf(doc.selectFirst("h1")) || textOf(doc.selectFirst("title"));
+    title = title.replace(/\s*[-|].*$/, "").replace(/出演.*/, "").trim();
+
+    var result = {
+        sourceProfileId: String(profile.sourceProfileId || url.replace(/\/+$/, "").split("/").pop()),
+        name: title || String(profile.name || ""),
+        profileUrl: url
+    };
+
+    var image = doc.selectFirst("meta[property=og:image]");
+    var avatar = image ? absoluteUrl(image.attr("content")) : getImage(doc.selectFirst(".profile, .actress, main"));
+    if (avatar) result.avatarUrl = avatar;
+
+    var introNode = doc.selectFirst(".intro, .description, .profile-description");
+    var intro = textOf(introNode);
+    if (!intro) {
+        var meta = doc.selectFirst("meta[name=description]");
+        if (meta) intro = String(meta.attr("content") || "").trim();
+    }
+    if (intro) result.intro = intro;
+
+    var pageText = textOf(doc.body());
+    var count = pageText.match(/([\d,]+)\s*条影片/);
+    if (count) result.workCount = parseInt(count[1].replace(/,/g, ""), 10);
+
+    var extra = {};
+    var debut = pageText.match(/(\d{4})\s*出道/);
+    var height = pageText.match(/身高\s*[:：]?\s*(\d{2,3})\s*cm/i);
+    var cup = pageText.match(/罩杯\s*[:：]?\s*([A-P])\s*(?:罩杯)?/i);
+    var age = pageText.match(/年龄\s*[:：]?\s*(\d{1,2})/);
+    if (debut) extra.debut = debut[1];
+    if (height) extra.height = height[1] + "cm";
+    if (cup) extra.cup = cup[1] + "罩杯";
+    if (age) extra.age = age[1];
+    if (Object.keys(extra).length) result.extraInfo = extra;
+
+    return result;
+}
+
+/**
+ * 人物作品列表。
+ * @param profile 人物对象
+ * @param page 页码
+ * @param cursor 来源返回的下一页 URL；有 cursor 时优先使用
+ * @return {items:[Work], page:number, nextPageUrl:string|null, hasNext:boolean}
+ */
+function getProfileWorks(profile, page, cursor) {
+    profile = profile || {};
+    var profileUrl = absoluteUrl(profile.profileUrl || "");
+    if (!profileUrl) throw "MissAV：人物主页地址缺失";
+
+    var currentPage = Number(page || 1);
+    var target = cursor ? absoluteUrl(cursor) : pageUrl(profileUrl, currentPage);
+    var html = requestHtml(target);
+    var doc = Jsoup.parse(html, target);
+    var items = parseWorkList(html, target);
+    var next = findNextPage(doc, target, currentPage);
+
+    return {
+        items: items,
+        page: currentPage,
+        nextPageUrl: next || null,
+        hasNext: !!next
+    };
+}
