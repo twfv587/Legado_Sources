@@ -390,42 +390,73 @@ function profileListUrl(url, page, filters) {
 
 function parseProfileList(html, sourcePageUrl, page) {
     var doc = Jsoup.parse(String(html || ""), absoluteUrl(sourcePageUrl));
-    var links = doc.select("a[href*=/actresses/]");
+    var cards = doc.select("li");
     var items = [];
     var seen = {};
 
-    for (var i = 0; i < links.size(); i++) {
-        var a = links.get(i);
-        var profileUrl = absoluteUrl(a.attr("href"));
+    function decodePathId(value) {
+        try { return decodeURIComponent(String(value || "")); }
+        catch (ignored) { return String(value || ""); }
+    }
+
+    function addProfile(card, fallbackLink) {
+        if (!card) return;
+        var link = card.selectFirst("a[href*=/actresses/]");
+        if (!link) link = fallbackLink;
+        if (!link) return;
+
+        var profileUrl = absoluteUrl(link.attr("href"));
         var path = profileUrl.replace(/^https?:\/\/[^/]+/i, "").split("?")[0].replace(/\/+$/, "");
-        if (!/\/cn\/actresses\/[^/]+$/i.test(path) || /\/ranking$/i.test(path)) continue;
+        if (!/\/cn\/actresses\/[^/]+$/i.test(path) || /\/ranking$/i.test(path)) return;
 
-        var id = path.substring(path.lastIndexOf("/") + 1);
-        if (!id || seen[id.toLowerCase()]) continue;
+        var encodedId = path.substring(path.lastIndexOf("/") + 1);
+        if (!encodedId || seen[encodedId.toLowerCase()]) return;
 
-        var heading = a.selectFirst("h4, h3, .text-nord13");
-        var name = textOf(heading) || textOf(a);
-        name = name.replace(/\d+\s*条影片/g, "").trim();
-        if (!name || name.length > 80) continue;
+        // MissAV 排行/筛选卡片的真实结构：头像和姓名位于两个独立的 a 中；
+        // 姓名必须取 h4，不能读取整个 a/li 的 text（否则会混入“第 N 名”）。
+        var heading = card.selectFirst("h4");
+        if (!heading) heading = card.selectFirst("h3");
+        var name = textOf(heading);
+        if (!name) {
+            var alt = link.selectFirst("h4, h3");
+            name = textOf(alt);
+        }
+        if (!name) name = textOf(link);
+        name = name.replace(/\s*第\s*\d+\s*名\s*$/g, "").replace(/\d+\s*条影片/g, "").trim();
+        if (!name || name.length > 80) return;
 
-        var avatar = getImage(a);
-        if (!avatar && a.parent()) avatar = getImage(a.parent());
+        // 头像在同一个 li 的第一个 img；兼容懒加载属性并解析绝对地址。
+        var avatar = getImage(card);
+        if (!avatar) avatar = getImage(link);
 
-        var cardText = textOf(a.parent()) + " " + textOf(a.parent() ? a.parent().parent() : null);
+        var cardText = textOf(card);
+        var rankMatch = cardText.match(/第\s*(\d+)\s*名/);
         var countMatch = cardText.match(/([\d,]+)\s*条影片/);
         var debutMatch = cardText.match(/(\d{4})\s*出道/);
 
         var profile = {
-            sourceProfileId: id,
+            sourceProfileId: decodePathId(encodedId),
             name: name,
             profileUrl: profileUrl
         };
         if (avatar) profile.avatarUrl = avatar;
         if (countMatch) profile.workCount = parseInt(countMatch[1].replace(/,/g, ""), 10);
-        if (debutMatch) profile.extraInfo = { debut: debutMatch[1] };
+        var extra = {};
+        if (rankMatch) extra.rank = "第 " + rankMatch[1] + " 名";
+        if (debutMatch) extra.debut = debutMatch[1];
+        if (Object.keys(extra).length) profile.extraInfo = extra;
 
-        seen[id.toLowerCase()] = true;
+        seen[encodedId.toLowerCase()] = true;
         items.push(profile);
+    }
+
+    // 首选按 li 卡片解析，确保头像链接与姓名链接归属于同一个人物。
+    for (var i = 0; i < cards.size(); i++) addProfile(cards.get(i), null);
+
+    // 兼容部分页面不使用 li 包裹人物卡片的情况。
+    if (!items.length) {
+        var links = doc.select("a[href*=/actresses/]");
+        for (var j = 0; j < links.size(); j++) addProfile(links.get(j).parent(), links.get(j));
     }
     return items;
 }
