@@ -338,7 +338,9 @@ function getProfileCapabilities() {
         capabilities: {
             profileList: true,
             profileDetail: true,
-            profileWorks: true
+            profileWorks: true,
+            profileWorkSorts: true,
+            profileWorkFilters: false
         },
         directories: [
             {
@@ -512,8 +514,23 @@ function getProfile(profile, profileUrlFallback) {
     }
     if (avatar) result.avatarUrl = avatar;
 
-    var introNode = doc.selectFirst(".intro, .description, .profile-description");
-    var intro = textOf(introNode);
+    // MissAV 人物资料区：身高/三围与生日/年龄位于 nord9 简介容器的两个 p 中。
+    // 例如：163cm / 35E - 23 - 33；1988-05-24 (38岁)
+    var intro = "";
+    var introNode = doc.selectFirst("div.mt-2.text-sm.xs\\:text-base.text-nord9");
+    if (introNode) {
+        var introLines = introNode.select("p");
+        var parts = [];
+        for (var introIndex = 0; introIndex < introLines.size(); introIndex++) {
+            var line = textOf(introLines.get(introIndex));
+            if (line) parts.push(line);
+        }
+        intro = parts.join("\\n");
+    }
+    if (!intro) {
+        var fallbackIntro = doc.selectFirst(".intro, .description, .profile-description");
+        intro = textOf(fallbackIntro);
+    }
     if (!intro) {
         var meta = doc.selectFirst("meta[name=description]");
         if (meta) intro = String(meta.attr("content") || "").trim();
@@ -545,13 +562,60 @@ function getProfile(profile, profileUrlFallback) {
  * @param cursor 来源返回的下一页 URL；有 cursor 时优先使用
  * @return {items:[Work], page:number, nextPageUrl:string|null, hasNext:boolean}
  */
-function getProfileWorks(profile, page, cursor, profileUrlFallback) {
+/**
+ * 网站原生排序：排序值直接映射 MissAV 人物主页的 ?sort= 参数。
+ * 不在本地数组中排序；每次切换都重新请求网站。
+ */
+function getProfileWorkSorts(profile, profileUrlFallback) {
+    return [
+        { key: "released_at", label: "发行日期" },
+        { key: "published_at", label: "最近更新" },
+        { key: "saved", label: "收藏数" },
+        { key: "today_views", label: "今日浏览数" },
+        { key: "weekly_views", label: "本週浏览数" },
+        { key: "monthly_views", label: "本月浏览数" },
+        { key: "views", label: "总浏览数" }
+    ];
+}
+
+/**
+ * 人物作品列表。
+ * @param profile 人物对象
+ * @param page 页码
+ * @param cursor 来源返回的下一页 URL；有 cursor 时优先使用
+ * @param profileUrlFallback 人物主页地址兜底
+ * @param sortKey getProfileWorkSorts 返回的排序 key
+ * @param filters 预留过滤参数；当前 MissAV 人物作品页未验证过滤接口，忽略且不声明过滤能力
+ */
+function getProfileWorks(profile, page, cursor, profileUrlFallback, sortKey, filters) {
     profile = profile || {};
     var profileUrl = absoluteUrl(profile.profileUrl || profile.url || profileUrlFallback || "");
     if (!profileUrl) throw "MissAV：人物主页地址缺失";
 
     var currentPage = Number(page || 1);
-    var target = cursor ? absoluteUrl(cursor) : pageUrl(profileUrl, currentPage);
+    var allowedSorts = {
+        released_at: true,
+        published_at: true,
+        saved: true,
+        today_views: true,
+        weekly_views: true,
+        monthly_views: true,
+        views: true
+    };
+    var selectedSort = allowedSorts[String(sortKey || "")] ? String(sortKey) : "";
+    var target;
+    if (cursor) {
+        // 下一页链接通常由网站返回，保留其 query；若网站未带 sort，则补上当前排序。
+        target = absoluteUrl(cursor);
+        if (selectedSort && !/[?&]sort=/.test(target)) {
+            target += (target.indexOf("?") >= 0 ? "&" : "?") + "sort=" + encodeURIComponent(selectedSort);
+        }
+    } else {
+        target = profileUrl.replace(/[?&]sort=[^&]*/ig, "").replace(/[?&]$/, "");
+        if (selectedSort) target += (target.indexOf("?") >= 0 ? "&" : "?") + "sort=" + encodeURIComponent(selectedSort);
+        target = pageUrl(target, currentPage);
+    }
+    try { java.log("[MissAV人物作品] sort=" + (selectedSort || "默认") + " url=" + target); } catch (ignored) {}
     var html = requestHtml(target);
     var doc = Jsoup.parse(html, target);
     var items = parseWorkList(html, target);
