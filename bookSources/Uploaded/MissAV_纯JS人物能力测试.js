@@ -189,6 +189,17 @@ function getBookInfo(book) {
     var author = "";
     var actorNames = [];
     var profileVariables = {};
+    try {
+        var existingVariables = JSON.parse(String(book.variable || "{}"));
+        if (existingVariables && typeof existingVariables === "object") {
+            for (var variableKey in existingVariables) {
+                if (Object.prototype.hasOwnProperty.call(existingVariables, variableKey) &&
+                    typeof existingVariables[variableKey] === "string") {
+                    profileVariables[variableKey] = existingVariables[variableKey];
+                }
+            }
+        }
+    } catch (ignored) {}
     var authorLinks = doc.select("a[href*=/cn/actresses/]");
     for (var i = 0; i < authorLinks.size(); i++) {
         var link = authorLinks.get(i);
