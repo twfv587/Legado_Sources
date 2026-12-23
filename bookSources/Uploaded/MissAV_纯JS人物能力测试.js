@@ -113,34 +113,59 @@ function getImage(element) {
 
 function parseWorkList(html, sourcePageUrl) {
     var doc = Jsoup.parse(String(html || ""), absoluteUrl(sourcePageUrl));
-    var links = doc.select("a[href]");
+    var grids = doc.select("div.grid-cols-2");
+    var grid = null;
+
+    // MissAV 人物作品页与普通列表页使用相同的响应式作品网格。
+    // 通过完整 class 组合定位，避免误选页面其他 grid-cols-2 区域。
+    for (var g = 0; g < grids.size(); g++) {
+        var candidate = grids.get(g);
+        var classes = String(candidate.className() || "");
+        if (classes.indexOf("md:grid-cols-3") >= 0 &&
+            classes.indexOf("xl:grid-cols-4") >= 0 &&
+            classes.indexOf("gap-5") >= 0) {
+            grid = candidate;
+            break;
+        }
+    }
+    if (!grid) {
+        try { java.log("[MissAV作品解析] 未找到作品网格容器，url=" + absoluteUrl(sourcePageUrl)); } catch (ignored) {}
+        return [];
+    }
+
+    var cards = grid.children();
     var items = [];
     var seen = {};
 
-    for (var i = 0; i < links.size(); i++) {
-        var a = links.get(i);
-        var href = absoluteUrl(a.attr("href"));
+    for (var i = 0; i < cards.size(); i++) {
+        var card = cards.get(i);
+        var thumbnail = card.selectFirst(".thumbnail");
+        var titleLink = card.selectFirst(".my-2 a.text-secondary");
+        if (!thumbnail || !titleLink) continue;
+
+        // 卡片缩略图中的第一个作品链接是网站提供的真实详情 URL。
+        var workLink = thumbnail.selectFirst("a[href]");
+        if (!workLink) continue;
+        var href = absoluteUrl(workLink.attr("href"));
         if (!href) continue;
 
         var path = href.replace(/^https?:\/\/[^/]+/i, "").split("?")[0];
-        if (/\/actresses\//i.test(path)) continue;
-        if (!/^\/cn\/[a-z0-9]+(?:-[a-z0-9]+)*-\d{2,}(?:-[a-z0-9]+)*\/?$/i.test(path)) continue;
+        // 新版 MissAV 链接可能包含 /dm数字/cn/ 前缀，也可能直接以 /cn/ 开头。
+        // 保留网站完整 href，不重新拼接 /dm 路径。
+        if (!/^\/(?:dm\d+\/)?cn\/[a-z0-9]+(?:-[a-z0-9]+)*-\d{2,}(?:-[a-z0-9]+)*\/?$/i.test(path)) continue;
 
         var key = path.toLowerCase();
         if (seen[key]) continue;
 
-        var title = textOf(a);
-        if (!title) {
-            var titleNode = a.selectFirst("h4, h3, .text-secondary");
-            title = textOf(titleNode);
-        }
+        var title = textOf(titleLink);
         if (!title || title.length < 2) continue;
 
-        var cover = getImage(a);
-        if (!cover) {
-            var parent = a.parent();
-            if (parent) cover = getImage(parent);
+        var image = thumbnail.selectFirst("img");
+        var cover = attrOf(image, ["data-src", "data-original", "data-image", "src"]);
+        if (cover && (cover.indexOf("data:image") === 0 || cover.indexOf("placeholder") >= 0)) {
+            cover = attrOf(image, ["data-src", "data-original", "data-image"]);
         }
+        if (cover) cover = absoluteUrl(cover);
 
         var code = path.split("/").pop().replace(/-?(chinese-subtitle|uncensored-leak)$/i, "");
         var kind = "";
@@ -151,16 +176,21 @@ function parseWorkList(html, sourcePageUrl) {
         items.push({
             name: title,
             bookUrl: href,
-            coverUrl: cover,
+            coverUrl: cover || "",
             author: "",
             kind: kind,
             type: 4,
             variable: { videoCode: code }
         });
     }
+
+    try {
+        java.log("[MissAV作品解析] url=" + absoluteUrl(sourcePageUrl) +
+            " cards=" + cards.size() + " parsed=" + items.length +
+            " first=" + (items.length ? items[0].bookUrl : "none"));
+    } catch (ignored) {}
     return items;
 }
-
 function search(key, page) {
     var url = baseUrl() + "/cn/search/" + encodeURIComponent(String(key || "").trim());
     return parseWorkList(requestHtml(pageUrl(url, page || 1)), url);
