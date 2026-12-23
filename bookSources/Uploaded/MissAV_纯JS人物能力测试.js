@@ -525,7 +525,7 @@ function getProfile(profile, profileUrlFallback) {
             var line = textOf(introLines.get(introIndex));
             if (line) parts.push(line);
         }
-        intro = parts.join("\\n");
+        intro = parts.join("\n");
     }
     if (!intro) {
         var fallbackIntro = doc.selectFirst(".intro, .description, .profile-description");
