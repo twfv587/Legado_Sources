@@ -295,6 +295,11 @@ function getContent(chapter, book, nextChapterUrl) {
  * 未声明或函数不存在的旧 JS 书源必须继续走原有作品解析链路。
  */
 function getProfileCapabilities() {
+    var debutYears = ["不限"];
+    for (var year = 2025; year >= 2000; year--) debutYears.push(year + "以前");
+    var cupValues = ["不限"];
+    for (var cupCode = 65; cupCode <= 80; cupCode++) cupValues.push(String.fromCharCode(cupCode) + "罩杯");
+
     return {
         protocol: "legado.profile",
         version: 1,
@@ -316,10 +321,10 @@ function getProfileCapabilities() {
                 url: baseUrl() + "/cn/actresses",
                 itemType: "profile",
                 filters: [
-                    { key: "height", label: "身高", type: "select", values: ["不限", "131-135cm", "136-140cm", "141-145cm", "146-150cm", "151-155cm", "156-160cm", "161-165cm", "166-170cm", "171-175cm", "176-180cm"] },
-                    { key: "cup", label: "罩杯", type: "select", values: ["不限", "A罩杯", "B罩杯", "C罩杯", "D罩杯", "E罩杯", "F罩杯", "G罩杯", "H罩杯"] },
+                    { key: "height", label: "身高", type: "select", values: ["不限", "131-135cm", "136-140cm", "141-145cm", "146-150cm", "151-155cm", "156-160cm", "161-165cm", "166-170cm", "171-175cm", "176-180cm", "181-185cm", "186-190cm"] },
+                    { key: "cup", label: "罩杯", type: "select", values: cupValues },
                     { key: "age", label: "年龄", type: "select", values: ["不限", "0-20", "20-30", "30-40", "40-50", "50-60", "60-99"] },
-                    { key: "debut", label: "出道年份", type: "select", values: ["不限", "2025以前", "2024以前", "2023以前", "2022以前", "2021以前", "2020以前", "2019以前", "2018以前", "2017以前", "2016以前", "2015以前"] },
+                    { key: "debut", label: "出道年份", type: "select", values: debutYears },
                     { key: "sort", label: "排序", type: "select", values: ["影片最多", "最新出道"] }
                 ]
             }
@@ -437,8 +442,11 @@ function getProfile(profile) {
         profileUrl: url
     };
 
-    var image = doc.selectFirst("meta[property=og:image]");
-    var avatar = image ? absoluteUrl(image.attr("content")) : getImage(doc.selectFirst(".profile, .actress, main"));
+    var avatar = getImage(doc.selectFirst(".profile, .actress, main"));
+    if (!avatar) {
+        var image = doc.selectFirst("meta[property=og:image]");
+        if (image) avatar = absoluteUrl(image.attr("content"));
+    }
     if (avatar) result.avatarUrl = avatar;
 
     var introNode = doc.selectFirst(".intro, .description, .profile-description");
@@ -484,6 +492,10 @@ function getProfileWorks(profile, page, cursor) {
     var html = requestHtml(target);
     var doc = Jsoup.parse(html, target);
     var items = parseWorkList(html, target);
+    var authorName = String(profile.name || "");
+    for (var i = 0; i < items.length; i++) {
+        if (authorName) items[i].author = authorName;
+    }
     var next = findNextPage(doc, target, currentPage);
 
     return {
