@@ -489,9 +489,9 @@ function getProfileList(url, page, filters, cursor) {
  * @param profile 至少包含 profileUrl；可同时携带列表页已解析字段
  * @return Profile；网站未提供的字段省略
  */
-function getProfile(profile) {
+function getProfile(profile, profileUrlFallback) {
     profile = profile || {};
-    var url = absoluteUrl(profile.profileUrl || profile.url || "");
+    var url = absoluteUrl(profile.profileUrl || profile.url || profileUrlFallback || "");
     if (!url) throw "MissAV：人物主页地址缺失";
 
     var html = requestHtml(url);
@@ -545,9 +545,9 @@ function getProfile(profile) {
  * @param cursor 来源返回的下一页 URL；有 cursor 时优先使用
  * @return {items:[Work], page:number, nextPageUrl:string|null, hasNext:boolean}
  */
-function getProfileWorks(profile, page, cursor) {
+function getProfileWorks(profile, page, cursor, profileUrlFallback) {
     profile = profile || {};
-    var profileUrl = absoluteUrl(profile.profileUrl || "");
+    var profileUrl = absoluteUrl(profile.profileUrl || profile.url || profileUrlFallback || "");
     if (!profileUrl) throw "MissAV：人物主页地址缺失";
 
     var currentPage = Number(page || 1);
