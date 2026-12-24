@@ -2411,6 +2411,20 @@ function explore(url, page, sortKey, filters) {
 
 /* ------------------------- 作品详情 ------------------------- */
 
+/*
+ * 详情页人物、分类链接直接取自 .wi-facts 中的原始 href。
+ * App 通过 author/kind 显示文字，通过 variable 中的 profileUrl:/genreUrl: 映射处理点击。
+ */
+function addUnique(list, value) {
+    var text = String(value || "").trim();
+    if (text && list.indexOf(text) < 0) list.push(text);
+}
+
+function getFactLinks(row) {
+    var dd = row ? row.selectFirst("dd") : null;
+    return dd ? dd.select("a[href]") : null;
+}
+
 function getBookInfo(book) {
     var url = String(book.bookUrl || "");
     var html = requestHtml(url);
@@ -2419,21 +2433,168 @@ function getBookInfo(book) {
     var title = textOf(doc.selectFirst("h1"));
     var image = doc.selectFirst("meta[property=og:image]");
     var description = doc.selectFirst("meta[property=og:description]");
-    var categories = doc.select("dd a[href*='/t/']");
-    var kinds = [];
 
-    for (var i = 0; i < categories.size(); i++) {
-        var kind = textOf(categories.get(i));
-        if (kind && kinds.indexOf(kind) < 0) kinds.push(kind);
+    var authorNames = [];
+    var actorNames = [];
+    var tagNames = [];
+    var variables = {};
+    var rows = doc.select(".wi-facts > div");
+
+    for (var i = 0; i < rows.size(); i++) {
+        var row = rows.get(i);
+        var label = textOf(row.selectFirst("dt"));
+        var labelLower = label.toLowerCase();
+        var links = getFactLinks(row);
+        if (!links || !links.size()) continue;
+
+        var isAuthor = /作者|author/i.test(label);
+        var isActor = /主演|演员|女优|actor|actress/i.test(label);
+        var isGenre = /分类|类型|标签|genre|tag/i.test(label);
+
+        for (var j = 0; j < links.size(); j++) {
+            var link = links.get(j);
+            var name = textOf(link);
+            var href = absoluteUrl(link.attr("href"));
+            if (!name || !href) continue;
+
+            if (isAuthor) {
+                addUnique(authorNames, name);
+                variables["profileUrl:" + name] = href;
+            }
+            if (isActor) {
+                addUnique(actorNames, name);
+                variables["profileUrl:" + name] = href;
+            }
+            if (isGenre) {
+                addUnique(tagNames, name);
+                variables["genreUrl:" + name] = href;
+            }
+        }
     }
+
+    // 兼容“作者 / 主演”这种合并字段：同一组人物既作为作者入口，也作为演员入口。
+    if (!authorNames.length && !actorNames.length) {
+        var peopleRow = doc.select(".wi-facts > div");
+        for (var p = 0; p < peopleRow.size(); p++) {
+            var peopleLabel = textOf(peopleRow.get(p).selectFirst("dt"));
+            if (!/作者|主演|演员|女优|author|actress|actor/i.test(peopleLabel)) continue;
+            var peopleLinks = getFactLinks(peopleRow.get(p));
+            if (!peopleLinks) continue;
+            for (var q = 0; q < peopleLinks.size(); q++) {
+                var peopleLink = peopleLinks.get(q);
+                var peopleName = textOf(peopleLink);
+                var peopleHref = absoluteUrl(peopleLink.attr("href"));
+                if (!peopleName || !peopleHref) continue;
+                addUnique(authorNames, peopleName);
+                addUnique(actorNames, peopleName);
+                variables["profileUrl:" + peopleName] = peopleHref;
+            }
+        }
+    }
+
+    var kindValues = [];
+    if (actorNames.length) kindValues.push("演员:" + actorNames.join(", "));
+    for (var k = 0; k < tagNames.length; k++) addUnique(kindValues, tagNames[k]);
+
+    var author = authorNames.join(", ") || String(book.author || "");
+    var kind = kindValues.join(", ") || String(book.kind || "");
+
+    try {
+        java.log("[CableAV详情] 作者=" + author +
+            " 演员=" + actorNames.join(", ") +
+            " 分类标签=" + tagNames.join(", ") +
+            " 人物链接=" + Object.keys(variables).filter(function(key) {
+                return key.indexOf("profileUrl:") === 0;
+            }).length);
+    } catch (ignored) {}
 
     return {
         name: title || String(book.name || ""),
+        author: author,
         coverUrl: image ? absoluteUrl(image.attr("content")) : String(book.coverUrl || ""),
         intro: description ? String(description.attr("content") || "") : String(book.intro || ""),
-        kind: kinds.join(", ") || String(book.kind || ""),
+        kind: kind,
+        variable: variables,
         tocUrl: absoluteUrl(url),
         type: 4
+    };
+}
+
+/* ------------------------- 人物主页能力 ------------------------- */
+
+function getProfileCapabilities() {
+    return {
+        protocol: "legado.profile",
+        version: 1,
+        capabilities: {
+            profileList: false,
+            profileDetail: false,
+            profileWorks: true,
+            profileWorkSorts: false,
+            profileWorkFilters: false
+        }
+    };
+}
+
+function findProfileNextPageUrl(doc, currentPage) {
+    var links = doc.select("a[href]");
+    var numericCandidates = [];
+
+    for (var i = 0; i < links.size(); i++) {
+        var link = links.get(i);
+        var href = String(link.attr("href") || "").trim();
+        if (!href) continue;
+
+        var rel = String(link.attr("rel") || "").toLowerCase();
+        var classes = String(link.className() || "").toLowerCase();
+        var aria = String(link.attr("aria-label") || "");
+        var label = textOf(link);
+
+        if (rel.indexOf("next") >= 0 ||
+            classes.split(/\\s+/).indexOf("next") >= 0 ||
+            /下一页|下页|next/i.test(aria) ||
+            /下一页|下页|next/i.test(label)) {
+            return absoluteUrl(href);
+        }
+
+        // 若站点只输出数字分页链接，则选择当前页之后最靠前的页码。
+        if (!/(pagination|page-numbers|nav-links|page-links)/i.test(
+            String(link.className() || "") + " " +
+            String(link.parent() ? link.parent().className() : "")
+        )) continue;
+
+        var pageMatch = href.match(/[?&](?:page|paged)=(\\d+)/i) ||
+            href.match(/\\/page\\/(\\d+)(?:\\/|$)/i);
+        if (!pageMatch) continue;
+        var pageNumber = Number(pageMatch[1]);
+        if (pageNumber > currentPage) {
+            numericCandidates.push({ page: pageNumber, url: absoluteUrl(href) });
+        }
+    }
+
+    numericCandidates.sort(function(a, b) { return a.page - b.page; });
+    return numericCandidates.length ? numericCandidates[0].url : "";
+}
+
+function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
+    var currentPage = Math.max(1, Number(page) || 1);
+    var target = cursor ? absoluteUrl(cursor) : pageUrl(profileUrl, currentPage);
+    var html = requestHtml(target);
+    var doc = documentOf(html, target);
+    var items = parseWorkList(html, target);
+    var nextPageUrl = findProfileNextPageUrl(doc, currentPage);
+
+    try {
+        java.log("[CableAV人物作品] 人物=" + (profile && profile.name || "") +
+            " page=" + currentPage + " items=" + items.length +
+            " hasNext=" + !!nextPageUrl + " url=" + target);
+    } catch (ignored) {}
+
+    return {
+        items: items,
+        page: currentPage,
+        nextPageUrl: nextPageUrl || null,
+        hasNext: !!nextPageUrl
     };
 }
 
