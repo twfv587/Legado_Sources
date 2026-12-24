@@ -370,7 +370,7 @@ function getProfileCapabilities() {
             profileDetail: true,
             profileWorks: true,
             profileWorkSorts: true,
-            profileWorkFilters: false
+            profileWorkFilters: true
         },
         directories: [
             {
@@ -609,13 +609,47 @@ function getProfileWorkSorts(profile, profileUrlFallback) {
 }
 
 /**
+ * 人物作品页原生筛选：筛选值来自人物主页筛选菜单的真实链接。
+ * 网站使用 ?filters=individual|multiple|chinese-subtitle；“所有”不传 filters。
+ */
+function getProfileWorkFilters(profile, profileUrlFallback) {
+    return [
+        { key: "filters", label: "作品类型", type: "select", values: ["所有", "单人作品", "多人作品", "中文字幕"] }
+    ];
+}
+
+function selectedProfileWorkFilter(filters) {
+    filters = filters || {};
+    var value = String(filters.filters || filters.filter || "").trim();
+    var mapping = {
+        "所有": "",
+        "单人作品": "individual",
+        "多人作品": "multiple",
+        "中文字幕": "chinese-subtitle",
+        "individual": "individual",
+        "multiple": "multiple",
+        "chinese-subtitle": "chinese-subtitle"
+    };
+    return Object.prototype.hasOwnProperty.call(mapping, value) ? mapping[value] : "";
+}
+
+function setProfileQueryParam(url, key, value) {
+    var target = String(url || "");
+    var pattern = new RegExp("([?&])" + key + "=[^&]*", "ig");
+    target = target.replace(pattern, "");
+    target = target.replace(/\\?&/, "?").replace(/[?&]$/, "");
+    if (value) target += (target.indexOf("?") >= 0 ? "&" : "?") + key + "=" + encodeURIComponent(value);
+    return target;
+}
+
+/**
  * 人物作品列表。
  * @param profile 人物对象
  * @param page 页码
  * @param cursor 来源返回的下一页 URL；有 cursor 时优先使用
  * @param profileUrlFallback 人物主页地址兜底
  * @param sortKey getProfileWorkSorts 返回的排序 key
- * @param filters 预留过滤参数；当前 MissAV 人物作品页未验证过滤接口，忽略且不声明过滤能力
+ * @param filters getProfileWorkFilters 返回的筛选键值对象
  */
 function getProfileWorks(profile, page, cursor, profileUrlFallback, sortKey, filters) {
     profile = profile || {};
@@ -633,19 +667,19 @@ function getProfileWorks(profile, page, cursor, profileUrlFallback, sortKey, fil
         views: true
     };
     var selectedSort = allowedSorts[String(sortKey || "")] ? String(sortKey) : "";
-    var target;
-    if (cursor) {
-        // 下一页链接通常由网站返回，保留其 query；若网站未带 sort，则补上当前排序。
-        target = absoluteUrl(cursor);
-        if (selectedSort && !/[?&]sort=/.test(target)) {
-            target += (target.indexOf("?") >= 0 ? "&" : "?") + "sort=" + encodeURIComponent(selectedSort);
-        }
-    } else {
-        target = profileUrl.replace(/[?&]sort=[^&]*/ig, "").replace(/[?&]$/, "");
-        if (selectedSort) target += (target.indexOf("?") >= 0 ? "&" : "?") + "sort=" + encodeURIComponent(selectedSort);
-        target = pageUrl(target, currentPage);
-    }
-    try { java.log("[MissAV人物作品] sort=" + (selectedSort || "默认") + " url=" + target); } catch (ignored) {}
+    var selectedFilter = selectedProfileWorkFilter(filters);
+    var target = cursor ? absoluteUrl(cursor) : profileUrl;
+    
+    // 排序与筛选都由网站服务端执行；切换条件后从第一页请求，翻页时继续携带相同条件。
+    target = setProfileQueryParam(target, "filters", selectedFilter);
+    if (selectedSort) target = setProfileQueryParam(target, "sort", selectedSort);
+    else if (!cursor) target = setProfileQueryParam(target, "sort", "");
+
+    target = pageUrl(target, currentPage);
+    try {
+        java.log("[MissAV人物作品] sort=" + (selectedSort || "默认") +
+            " filters=" + (selectedFilter || "所有") + " url=" + target);
+    } catch (ignored) {}
     var html = requestHtml(target);
     var doc = Jsoup.parse(html, target);
     var items = parseWorkList(html, target);
