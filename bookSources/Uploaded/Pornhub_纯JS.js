@@ -361,14 +361,14 @@ function PH_categoryItems(html) {
 
 function PH_parseListing(html, url) {
     var u = String(url || "");
-    var path = u.replace(/[?#][\\s\\S]*$/, "");
+    var path = u.replace(/[?#][\s\S]*$/, "");
 
-    if (/\\/categories\\/?$/i.test(path)) {
+    if (/\/categories\/?$/i.test(path)) {
         return PH_toBooks(PH_categoryItems(html), "分类");
     }
     /* 演员目录由 legado.profile v1 的 getProfileList() 独立提供。 */
-    if (/\\/pornstars(?:\\/|\\?|$)|\\/(?:model|pornstar)\\//i.test(u)) return [];
-    if (/\\/channels(?:\\/|\\?|$)/i.test(u)) {
+    if (/\/pornstars(?:\/|\?|$)|\/(?:model|pornstar)\//i.test(u)) return [];
+    if (/\/channels(?:\/|\?|$)/i.test(u)) {
         return PH_toBooks(phChannelItems(html), "频道");
     }
     return PH_toBooks(phVideoItems(html), "视频");
