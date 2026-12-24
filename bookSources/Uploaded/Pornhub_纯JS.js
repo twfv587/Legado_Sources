@@ -472,9 +472,9 @@ function getProfile(profile, profileUrl) {
 
 function getProfileWorkSorts(profile, profileUrl) {
     return [
-        {key: "mr", label: "最新", default: true},
-        {key: "mv", label: "最多观看"},
-        {key: "tr", label: "最高评分"},
+        {key: "", label: "最新", default: true},
+        {key: "mv", label: "最多次观看"},
+        {key: "tr", label: "最高分"},
         {key: "lg", label: "最长"}
     ];
 }
@@ -483,17 +483,25 @@ function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
     var currentPage = Math.max(1, parseInt(page || 1, 10) || 1);
     var base = phGetModelVideosUrl(profileUrl || (profile && profile.profileUrl) || "");
     if (!base) throw "Pornhub：无法确定人物作品地址";
+
+    /* 翻页优先沿用游标；排序参数统一由 sortKey 管理。 */
     var target = cursor ? PH_resolveUrl(cursor) : PH_pageUrl(base, currentPage);
+
+    /* 清除游标中可能残留的旧排序，再按当前选择追加排序。 */
+    target = target.replace(/([?&])o=[^&#]*/i, "$1").replace(/[?&]$/, "");
     if (sortKey) {
-        target = target.replace(/([?&])o=[^&#]*/i, "$1").replace(/[?&]$/, "");
-        target += (target.indexOf("?") >= 0 ? "&" : "?") + "o=" + encodeURIComponent(String(sortKey));
+        target += (target.indexOf("?") >= 0 ? "&" : "?") +
+            "o=" + encodeURIComponent(String(sortKey));
     }
+
     var html = PH_requestHtml(target);
     var items = PH_toBooks(phVideoItems(html), "视频");
     var hasNext = items.length > 0 && PH_hasNextPage(html, currentPage);
+
     return {
         items: items,
         page: currentPage,
+        /* sortKey 由 App 在后续分页调用中继续传入。 */
         nextPageUrl: hasNext ? PH_pageUrl(base, currentPage + 1) : null,
         hasNext: hasNext
     };
