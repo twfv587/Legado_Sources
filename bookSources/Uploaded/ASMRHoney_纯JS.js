@@ -231,6 +231,17 @@ function ahCreatorRegion(clip, dict) {
     if (language === "en" || language === "mixed") return "western";
     return "";
 }
+function ahCreatorRegion(clip, dict) {
+    var creator = String(clip && clip.creator || "").toLowerCase().trim();
+    var known = creator && dict && dict.regions ? String(dict.regions[creator] || "").toLowerCase() : "";
+    if (known === "zh" || known === "jp-kr" || known === "western") return known;
+    if (clip && clip.zhOnly === true) return "zh";
+    var language = String(clip && clip.language || "").toLowerCase().trim();
+    if (language === "zh" || language === "zh-cn" || language === "zh-tw") return "zh";
+    if (language === "ja" || language === "jp" || language === "ko" || language === "kr") return "jp-kr";
+    if (language === "en" || language === "mixed") return "western";
+    return "";
+}
 function ahList(s, url) {
     var dict = ahGetDicts();
     var data = ahJson(s);
@@ -252,7 +263,7 @@ function ahList(s, url) {
             for (var f = 0; f < fields.length; f++) {
                 var values = clip[fields[f]];
                 if (values == null) continue;
-                if (!Array.isArray(values)) values = String(values).split(/[,，、;；|]+|\\s+/);
+                if (!Array.isArray(values)) values = String(values).split(/[,，、;；|]+|\s+/);
                 for (var j = 0; j < values.length; j++) {
                     var tag = values[j];
                     if (tag && typeof tag === "object") tag = tag.slug || tag.tagSlug || tag.id || tag.name || "";
@@ -266,9 +277,7 @@ function ahList(s, url) {
                 : normalized.some(function(v) { return actual.indexOf(v) >= 0; });
             if (!matched) continue;
         }
-        if (dict.playCounts && dict.playCounts[clip.slug] !== undefined) {
-            clip.playCount = dict.playCounts[clip.slug];
-        }
+        if (dict.playCounts && dict.playCounts[clip.slug] !== undefined) clip.playCount = dict.playCounts[clip.slug];
         clip._type = "clip";
         output.push(clip);
     }
@@ -696,29 +705,30 @@ function ahProfilesFromStreamers(raw) {
 }
 function ahCreatorCardProfiles(html) {
     var sourceHtml = String(html || "");
-    var cards = sourceHtml.match(/<a\\b(?=[^>]*\\bclass=[\"'][^\\"']*\\bclip-card\\s+creator-card\\b[^\\"']*[\"'])[^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+    var cards = sourceHtml.match(/<a\b[^>]*class=["'][^"']*\bcreator-card\b[^"']*["'][^>]*>[\s\S]*?<\/a>/gi) || [];
     var result = [];
     var seen = {};
     for (var i = 0; i < cards.length; i++) {
         var card = cards[i];
-        var href = ahAttr(card.match(/^<a\\b[^>]*>/i) ? card.match(/^<a\\b[^>]*>/i)[0] : card, "href");
+        var opening = card.match(/^<a\b[^>]*>/i);
+        var href = ahAttr(opening ? opening[0] : card, "href");
         var slug = ahProfileSlug(href);
         if (!slug || seen[slug.toLowerCase()]) continue;
-        var heading = card.match(/<h3\\b[^>]*>([\\s\\S]*?)<\\/h3>/i);
+        var heading = card.match(/<h3\b[^>]*>[\s\S]*?<\/h3>/i);
         var headingHtml = heading ? heading[0] : "";
-        var name = ahAttr(headingHtml, "data-creator-zh") || ahText(heading ? heading[1] : "");
+        var name = ahAttr(headingHtml, "data-creator-zh") || ahText(headingHtml);
         if (!name) name = slug;
-        var image = card.match(/<img\\b[^>]*>/i);
+        var image = card.match(/<img\b[^>]*>/i);
         var imageUrl = image ? (ahAttr(image[0], "src") || ahAttr(image[0], "data-src")) : "";
         if (!imageUrl) {
-            var source = card.match(/<source\\b[^>]*srcset=[\"']([^\"']+)/i);
-            if (source) imageUrl = source[1].split(",")[0].trim().split(/\\s+/)[0];
+            var source = card.match(/<source\b[^>]*srcset=["']([^"']+)/i);
+            if (source) imageUrl = source[1].split(",")[0].trim().split(/\s+/)[0];
         }
-        var meta = card.match(/<div\\b[^>]*class=[\"'][^\\"']*\\bclip-meta\\b[^\\"']*[\"'][^>]*>([\\s\\S]*?)<\\/div>/i);
+        var meta = card.match(/<div\b[^>]*class=["'][^"']*\bclip-meta\b[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
         var countMatch = ahText(meta ? meta[1] : "").match(/([0-9,]+)/);
         var count = countMatch ? Number(countMatch[1].replace(/,/g, "")) : null;
         var tags = [];
-        var tagRe = /data-trigger-slug=[\"']([^\"']+)[\"']/gi;
+        var tagRe = /data-trigger-slug=["']([^"']+)["']/gi;
         var tagMatch;
         while ((tagMatch = tagRe.exec(card)) !== null) tags.push(tagMatch[1]);
         seen[slug.toLowerCase()] = true;
@@ -758,12 +768,12 @@ function getProfile(profile, profileUrl) {
     if (avatarMatch) avatar = ahAbsolute(avatarMatch[1]);
     var intro = ahMeta(html, "og:description") || "";
     var count;
-    var countMatch = html.match(/([0-9,]+)\s*(?:clips|videos|作品)/i);
+    var countMatch = html.match(/([0-9,]+)\s*(?:clips|videos|作品|条内容)/i);
     if (countMatch) count = Number(countMatch[1].replace(/,/g, ""));
     return {
         sourceProfileId: slug, name: name || title, profileUrl: url,
         avatarUrl: avatar || String(profile && profile.avatarUrl || ""), intro: intro,
-        workCount: count, extraInfo: {}
+        workCount: count == null && profile ? profile.workCount : count, extraInfo: {}
     };
 }
 function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
