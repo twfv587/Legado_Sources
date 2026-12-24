@@ -1,7 +1,7 @@
 /**
  * Pornhub 纯 JavaScript 单文件书源
- * 第一阶段：动态线路请求核心、搜索、发现列表。
- * 详情、目录、播放和完整演员/频道业务在后续阶段迁移。
+ * 第一、二阶段：动态线路、搜索、发现、详情、目录及多清晰度播放已迁移。
+ * 演员/频道目录单次最多聚合 10 页；搜索收藏和完整发现页交互仍待后续迁移。
  * 原 Pornhub.json 保留不动；本文件初始禁用，避免误替换正式源。
  */
 var config = {
@@ -9,7 +9,7 @@ var config = {
   "bookSourceName": "Pornhub（纯JS迁移测试）",
   "bookSourceType": 4,
   "bookSourceGroup": "视频/纯JS",
-  "bookSourceComment": "由 Pornhub.json 迁移。第一阶段：动态线路请求核心、搜索、发现列表与原线路管理面板。详情、目录、播放及完整演员/频道链路完成前保持禁用，不替代原 JSON 源。",
+  "bookSourceComment": "由 Pornhub.json 迁移。已迁移动态线路、搜索、发现、详情、目录、多清晰度 HLS 播放及原线路管理面板。演员/频道目录单次最多聚合 10 页；搜索收藏等交互尚未迁移，因此保持禁用，不替代原 JSON 源。",
   "header": "@js:\nvar raw='';\ntry{raw=String(java.get('ph_base')||source.get('ph_base')||'').trim();}catch(e){}\nif(raw && raw.indexOf('http://')!==0 && raw.indexOf('https://')!==0)raw='https://'+raw;\nvar m=raw.match(/^(https?:\\/\\/[^\\/]+)/i);\nvar b=m?m[1]:'';\nJSON.stringify({'User-Agent':'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36','Accept':'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8','Accept-Language':'zh-CN,zh;q=0.9,en;q=0.8','Referer':b?String(b+'/').toString():''});",
   "enabled": false,
   "enabledCookieJar": true,
