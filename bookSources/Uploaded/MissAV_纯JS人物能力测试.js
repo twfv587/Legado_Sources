@@ -251,11 +251,47 @@ function getBookInfo(book) {
         if (metaDescription) description = String(metaDescription.attr("content") || "");
     }
 
+    // 作品详情中的“类型”区域由多个 /genres/ 链接组成。
+    // 同时保留分类名称供 App 现有分类标签展示，并将真实链接写入 variable，
+    // 以便后续分类标签点击时可以直接进入网站对应分类页。
+    var genreNames = [];
+    var genreContainers = doc.select("div.text-secondary");
+    for (var genreContainerIndex = 0; genreContainerIndex < genreContainers.size(); genreContainerIndex++) {
+        var genreContainer = genreContainers.get(genreContainerIndex);
+        var labelFound = false;
+        var labels = genreContainer.select("span");
+        for (var labelIndex = 0; labelIndex < labels.size(); labelIndex++) {
+            if (/^类型[:：]?$/.test(textOf(labels.get(labelIndex)))) {
+                labelFound = true;
+                break;
+            }
+        }
+        if (!labelFound) continue;
+
+        var genreLinks = genreContainer.select("a[href*=/genres/]");
+        for (var genreIndex = 0; genreIndex < genreLinks.size(); genreIndex++) {
+            var genreLink = genreLinks.get(genreIndex);
+            var genreName = textOf(genreLink);
+            var genreUrl = absoluteUrl(genreLink.attr("href"));
+            if (!genreName || !genreUrl || genreNames.indexOf(genreName) >= 0) continue;
+            if (!/\\/genres\\//i.test(genreUrl)) continue;
+            genreNames.push(genreName);
+            profileVariables["genreUrl:" + genreName] = genreUrl;
+        }
+    }
+
     var existingKind = String(book.kind || "").trim();
     var actorKind = actorNames.length ? "演员: " + actorNames.join(", ") : "";
-    var kind = actorKind
-        ? actorKind + (existingKind ? " | " + existingKind : "")
-        : existingKind;
+    var genreKind = genreNames.length ? genreNames.join(", ") : "";
+    var kindParts = [];
+    if (actorKind) kindParts.push(actorKind);
+    if (existingKind) kindParts.push(existingKind);
+    if (genreKind) kindParts.push(genreKind);
+    var kind = kindParts.join(" | ");
+    try {
+        java.log("[MissAV作品详情] actors=" + actorNames.length +
+            " genres=" + genreNames.length + " genreNames=" + genreNames.join(", "));
+    } catch (ignored) {}
 
     return {
         name: title || String(book.name || ""),
