@@ -109,9 +109,11 @@ function getImage(element) {
 
 function parseWorkList(html, sourcePageUrl) {
     var doc = Jsoup.parse(String(html || ""), absoluteUrl(sourcePageUrl));
-    // 页面实际结构：响应式 grid 的直接子节点是卡片外壳，作品字段位于 .thumbnail 内。
     var grids = doc.select("div.grid-cols-2");
     var grid = null;
+
+    // MissAV 人物作品页与普通列表页使用相同的响应式作品网格。
+    // 通过完整 class 组合定位，避免误选页面其他 grid-cols-2 区域。
     for (var g = 0; g < grids.size(); g++) {
         var candidate = grids.get(g);
         var classes = String(candidate.className() || "");
@@ -127,43 +129,57 @@ function parseWorkList(html, sourcePageUrl) {
         return [];
     }
 
-    var cards = grid.select(".thumbnail");
+    var cards = grid.children();
     var items = [];
     var seen = {};
 
     for (var i = 0; i < cards.size(); i++) {
         var card = cards.get(i);
-        // 标题链接才是作品主链接；不要取封面预览、时长等其他链接。
+        // 兼容 MissAV 当前封面结构：relative aspect-w-16 aspect-h-9，
+        // 分类与时长分别位于封面容器内的 left-1 / right-1 角标节点。
+        var thumbnail = card.selectFirst(".thumbnail");
+        if (!thumbnail) {
+            thumbnail = card.selectFirst("div.relative.aspect-w-16.aspect-h-9");
+        }
+        if (!thumbnail &&
+            /(^|\s)aspect-w-16(\s|$)/.test(String(card.className() || "")) &&
+            /(^|\s)aspect-h-9(\s|$)/.test(String(card.className() || ""))) {
+            thumbnail = card;
+        }
         var titleLink = card.selectFirst(".my-2 a.text-secondary");
-        if (!titleLink) titleLink = card.selectFirst(".my-2 a[href]");
-        if (!titleLink) continue;
+        if (!thumbnail || !titleLink) continue;
 
-        var href = absoluteUrl(titleLink.attr("href"));
+        // 卡片缩略图中的第一个作品链接是网站提供的真实详情 URL。
+        var workLink = thumbnail.selectFirst("a[href]");
+        if (!workLink) continue;
+        var href = absoluteUrl(workLink.attr("href"));
         if (!href) continue;
-        var path = href.replace(/^https?:\/\/[^/]+/i, "").split("?")[0].split("#")[0];
-        // MissAV 详情链接既有 /cn/编号，也有 /dm数字/cn/编号。
-        // 不限定编号必须以数字结尾：如 abp-570、zex-078 都是有效详情路径。
-        if (!/^\/(?:dm\d+\/)?cn\/[a-z0-9][a-z0-9-]*\/?$/i.test(path)) continue;
 
-        var key = path.toLowerCase().replace(/\/+$/, "");
+        var path = href.replace(/^https?:\/\/[^/]+/i, "").split("?")[0];
+        // 新版 MissAV 链接可能包含 /dm数字/cn/ 前缀，也可能直接以 /cn/ 开头。
+        // 保留网站完整 href，不重新拼接 /dm 路径。
+        if (!/^\/(?:dm\d+\/)?cn\/[a-z0-9]+(?:-[a-z0-9]+)*-\d{2,}(?:-[a-z0-9]+)*\/?$/i.test(path)) continue;
+
+        var key = path.toLowerCase();
         if (seen[key]) continue;
 
         var title = textOf(titleLink);
         if (!title || title.length < 2) continue;
 
-        var image = card.selectFirst("img");
+        var image = thumbnail.selectFirst("img");
         var cover = attrOf(image, ["data-src", "data-original", "data-image", "src"]);
         if (cover && (cover.indexOf("data:image") === 0 || cover.indexOf("placeholder") >= 0)) {
             cover = attrOf(image, ["data-src", "data-original", "data-image"]);
         }
         if (cover) cover = absoluteUrl(cover);
 
-        var badgeNode = card.selectFirst(".absolute.bottom-1.left-1");
-        var durationNode = card.selectFirst(".absolute.bottom-1.right-1");
+        // 封面左下角分类与右下角时长是两个独立节点，分别提供给 App 绘制。
+        var badgeNode = thumbnail.selectFirst(".absolute.bottom-1.left-1");
+        var durationNode = thumbnail.selectFirst(".absolute.bottom-1.right-1");
         var coverBadge = textOf(badgeNode);
         var duration = textOf(durationNode);
 
-        var code = path.replace(/\/+$/, "").split("/").pop();
+        var code = path.split("/").pop().replace(/-?(chinese-subtitle|uncensored-leak)$/i, "");
         var kind = "";
         if (/chinese-subtitle/i.test(path)) kind = "中文字幕";
         else if (/uncensored-leak/i.test(path)) kind = "无码流出";
