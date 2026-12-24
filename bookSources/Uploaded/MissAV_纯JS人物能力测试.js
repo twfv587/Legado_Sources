@@ -27,64 +27,13 @@ var config = {
     }),
     enabledCookieJar: true,
     enabledExplore: true,
-    exploreUrl: "<js>\n" +
-        [
-            "var raw = String(java.get('ms_base') || source.get('ms_base') || 'www.missav09.com').trim();",
-            "if (raw.indexOf('http') !== 0) raw = 'https://' + raw;",
-            "var mHost = raw.match(/^(https?:\\/\\/[^\\/]+)/i);",
-            "var base = (mHost && mHost[1] && mHost[1].length > 8) ? mHost[1] : 'https://www.missav09.com';",
-            "var curSort = String(source.get('global_sort') || '默认排序');",
-            "var sortMap = {'默认排序':'', '发行日期':'released_at', '最近更新':'published_at', '收藏数':'saved', '今日浏览':'today_views', '本周浏览':'weekly_views', '本月浏览':'monthly_views', '总浏览':'views'};",
-            "var sParam = sortMap[curSort] || '';",
-            "var list = [];",
-            "",
-            "function makeUrl(path) {",
-            "    var url = base + path;",
-            "    var hasQuery = (url.indexOf('?') >= 0);",
-            "    if (sParam) {",
-            "        url += (hasQuery ? '&' : '?') + 'sort=' + sParam;",
-            "        hasQuery = true;",
-            "    }",
-            "    var pStr = hasQuery ? '&page=' : '?page=';",
-            "    url += '{{page == 1 ? \"\" : \"' + pStr + '\"}}{{page == 1 ? \"\" : page}}';",
-            "    return url;",
-            "}",
-            "",
-            "list.push({title:'─── 快捷入口 ───', style:{layout_flexGrow:1, layout_flexBasisPercent:1}});",
-            "list.push({title:'🔥 最近更新', url: makeUrl('/cn/new'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.5}});",
-            "list.push({title:'✨ 新作上市', url: makeUrl('/cn/release'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.5}});",
-            "list.push({title:'🔞 无码流出', url: makeUrl('/cn/uncensored-leak'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.5}});",
-            "",
-            "list.push({title:'─── 热门排行榜 ───', style:{layout_flexGrow:1, layout_flexBasisPercent:1}});",
-            "list.push({title:'🔥 今日热门', url: makeUrl('/cn/today-hot'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'📅 本周热门', url: makeUrl('/cn/weekly-hot'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🏆 本月热门', url: makeUrl('/cn/monthly-hot'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'─── 素人作品 ───', style:{layout_flexGrow:1, layout_flexBasisPercent:1}});",
-            "list.push({title:'👤 素人(分类)', url: makeUrl('/cn/genres/%E7%B4%A0%E4%BA%BA'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🌸 SIRO', url: makeUrl('/cn/siro'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'✨ LUXU', url: makeUrl('/cn/luxu'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🎀 GANA', url: makeUrl('/cn/gana'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'👑 PREMIUM', url: makeUrl('/cn/maan'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🎓 S-CUTE', url: makeUrl('/cn/scute'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'💫 ARA', url: makeUrl('/cn/ara'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'─── 无码与厂牌 ───', style:{layout_flexGrow:1, layout_flexBasisPercent:1}});",
-            "list.push({title:'🎬 FC2', url: makeUrl('/cn/fc2'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🎥 HEYZO', url: makeUrl('/cn/heyzo'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🗼 东京热', url: makeUrl('/cn/tokyohot'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🛣️ 一本道', url: makeUrl('/cn/1pondo'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🌴 Caribbean', url: makeUrl('/cn/caribbeancom'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🌴 Caribpr', url: makeUrl('/cn/caribbeancompr'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'👩 10musume', url: makeUrl('/cn/10musume'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'👩 Pacopaco', url: makeUrl('/cn/pacopacomama'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🎈 Gachinco', url: makeUrl('/cn/gachinco'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'🔞 XXX-AV', url: makeUrl('/cn/xxxav'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'💔 人妻斩', url: makeUrl('/cn/marriedslash'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'💃 顽皮4610', url: makeUrl('/cn/naughty4610'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "list.push({title:'💃 顽皮0930', url: makeUrl('/cn/naughty0930'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
-            "",
-            "",
-            "JSON.stringify(list);"
-        ].join("\n") + "\n</js>",
+    exploreUrl: [
+        { title: "最近更新", url: "https://www.missav09.com/cn/new", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "新作上市", url: "https://www.missav09.com/cn/release", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "今日热门", url: "https://www.missav09.com/cn/today-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "本周热门", url: "https://www.missav09.com/cn/weekly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "本月热门", url: "https://www.missav09.com/cn/monthly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } }
+    ],
     lastUpdateTime: Date.now()
 };
 
@@ -394,7 +343,7 @@ function playerSources(html, referer) {
     }
 
     function proxyUrl(value) {
-        var url = String(value || "").replace(/\\//g, "/").replace(/&amp;/g, "&");
+        var url = String(value || "").replace(/\\\//g, "/").replace(/&amp;/g, "&");
         if (!/^https?:\/\//i.test(url)) return "";
         if (url.indexOf("/jmpres/") >= 0) return url;
         return url.replace(/^https:\/\/((?:[a-z0-9-]+\.)+[a-z]{2,})\//i, baseUrl() + "/jmpres/$1/");
@@ -444,6 +393,11 @@ function getContent(chapter, book, nextChapterUrl) {
  * 未声明或函数不存在的旧 JS 书源必须继续走原有作品解析链路。
  */
 function getProfileCapabilities() {
+    var debutYears = ["不限"];
+    for (var year = 2025; year >= 2000; year--) debutYears.push(year + "以前");
+    var cupValues = ["不限"];
+    for (var cupCode = 65; cupCode <= 80; cupCode++) cupValues.push(String.fromCharCode(cupCode) + "罩杯");
+
     return {
         protocol: "legado.profile",
         version: 1,
@@ -465,16 +419,41 @@ function getProfileCapabilities() {
                 id: "actress-filter",
                 title: "女优筛选",
                 url: baseUrl() + "/cn/actresses",
-                itemType: "profile"
+                itemType: "profile",
+                filters: [
+                    { key: "height", label: "身高", type: "select", values: ["不限", "131-135cm", "136-140cm", "141-145cm", "146-150cm", "151-155cm", "156-160cm", "161-165cm", "166-170cm", "171-175cm", "176-180cm", "181-185cm", "186-190cm"] },
+                    { key: "cup", label: "罩杯", type: "select", values: cupValues },
+                    { key: "age", label: "年龄", type: "select", values: ["不限", "0-20", "20-30", "30-40", "40-50", "50-60", "60-99"] },
+                    { key: "debut", label: "出道年份", type: "select", values: debutYears },
+                    { key: "sort", label: "排序", type: "select", values: ["影片最多", "最新出道"] }
+                ]
             }
         ]
     };
 }
 
 function profileListUrl(url, page, filters) {
-    // MissAV 女优目录与排行均使用网站原生列表，不附加筛选或排序参数。
-    // 目录入口只负责分页；作品筛选/排序仅属于人物详情页的全部作品列表。
-    return pageUrl(url, page || 1);
+    var target = absoluteUrl(url);
+    filters = filters || {};
+    if (/\/cn\/actresses\/?$/i.test(target)) {
+        var params = [];
+        var height = String(filters.height || "不限");
+        var cup = String(filters.cup || "不限");
+        var age = String(filters.age || "不限");
+        var debut = String(filters.debut || "不限");
+        var sort = String(filters.sort || "影片最多");
+
+        if (height !== "不限") params.push("height=" + encodeURIComponent(height.replace(/cm/gi, "")));
+        if (cup !== "不限") params.push("cup=" + encodeURIComponent(cup.replace(/罩杯/g, "")));
+        if (age !== "不限") params.push("age=" + encodeURIComponent(age));
+        if (debut !== "不限") {
+            var year = debut.match(/\d{4}/);
+            if (year) params.push("debut=" + year[0]);
+        }
+        params.push("sort=" + (sort === "最新出道" ? "debut" : "videos"));
+        target = baseUrl() + "/cn/actresses?" + params.join("&");
+    }
+    return pageUrl(target, page || 1);
 }
 
 function parseProfileList(html, sourcePageUrl, page) {
