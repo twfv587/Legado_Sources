@@ -625,19 +625,112 @@ function ahPageUrl(url, page) {
     if (/\/page\/[0-9]+\/?$/i.test(target)) return target.replace(/\/page\/[0-9]+\/?$/i, "/page/" + current + "/");
     return ahQuery(target, "page", current);
 }
+function ahProfilesFromStreamers(raw) {
+    var data = ahJson(raw);
+    var records = [];
+    function walk(value, depth) {
+        if (!value || depth > 8) return;
+        if (Array.isArray(value)) {
+            for (var i = 0; i < value.length; i++) walk(value[i], depth + 1);
+            return;
+        }
+        if (typeof value !== "object") return;
+        var slug = value.slug || value.creatorSlug || value.username || value.id;
+        var name = value.displayName || value.display_name || value.name || value.title;
+        if (slug != null && name != null && String(slug).trim() && String(name).trim()) {
+            records.push(value);
+        }
+        for (var key in value) {
+            if (Object.prototype.hasOwnProperty.call(value, key) && value[key] && typeof value[key] === "object") {
+                walk(value[key], depth + 1);
+            }
+        }
+    }
+    walk(data, 0);
+    if (!records.length) {
+        var source = String(raw || "");
+        var blocks = source.split('"slug":');
+        for (var j = 1; j < blocks.length; j++) {
+            var block = blocks[j];
+            var sm = block.match(/^\s*"([^"]+)"/);
+            if (!sm) continue;
+            var nm = block.match(/"(?:displayName|display_name|name|title)"\s*:\s*"([^"]+)"/i);
+            if (!nm) continue;
+            var am = block.match(/"(?:avatarUrl|avatar_url|avatar|image|coverUrl|cover_url)"\s*:\s*"([^"]+)"/i);
+            var im = block.match(/"(?:intro|description|bio)"\s*:\s*"([^"]*)"/i);
+            records.push({slug:sm[1],displayName:nm[1],avatarUrl:am?am[1]:"",intro:im?im[1]:""});
+        }
+    }
+    var result = [];
+    var seen = {};
+    for (var k = 0; k < records.length; k++) {
+        var item = records[k];
+        var id = String(item.slug || item.creatorSlug || item.username || item.id || "").trim();
+        var name = String(item.displayName || item.display_name || item.name || item.title || "").trim();
+        if (!id || !name || seen[id.toLowerCase()]) continue;
+        seen[id.toLowerCase()] = true;
+        var avatar = item.avatarUrl || item.avatar_url || item.avatar || item.image || item.coverUrl || item.cover_url || "";
+        var intro = item.intro || item.description || item.bio || "";
+        result.push({
+            sourceProfileId: id,
+            name: name,
+            profileUrl: ROOT_URL + "/creator/" + encodeURIComponent(id) + "/",
+            avatarUrl: ahAbsolute(avatar),
+            intro: String(intro || ""),
+            extraInfo: { region: String(item.region || "") }
+        });
+    }
+    result.sort(function(a, b) {
+        return a.name.localeCompare(b.name);
+    });
+    return result;
+}
 function getProfileList(url, page, filters, cursor) {
     var currentPage = Math.max(1, Number(page) || 1);
-    var target = cursor ? ahAbsolute(cursor) : ahPageUrl(url || (ROOT_URL + "/creators/"), currentPage);
-    var html = ahRequest(target);
-    var parsed = ahParseJsonItems(ahHtmlList(html, target));
-    var items = [];
-    for (var i = 0; i < parsed.length; i++) {
-        var profile = ahProfileItem(parsed[i]);
-        if (profile) items.push(profile);
+    var pageSize = 30;
+    var all = [];
+    var raw = "";
+    /* 作者目录优先读取书源原本就使用的 streamers.json，避免依赖网页卡片 class。 */
+    try {
+        raw = ahRequest(ROOT_URL + "/data/streamers.json");
+        all = ahProfilesFromStreamers(raw);
+    } catch (e) {
+        java.log("[ASMRHoney作者目录] streamers.json 读取失败：" + e);
     }
-    var next = ahNextPage(html, currentPage);
-    java.log("[ASMRHoney作者目录] page=" + currentPage + " count=" + items.length + " next=" + !!next);
-    return { items: items, page: currentPage, nextPageUrl: next || null, hasNext: !!next };
+    /* API 暂不可用时，再从作者目录 HTML 中宽松提取 /creator/ 链接。 */
+    if (!all.length) {
+        var target = cursor ? ahAbsolute(cursor) : ahPageUrl(url || (ROOT_URL + "/creators/"), currentPage);
+        var html = ahRequest(target);
+        var parsed = ahParseJsonItems(ahHtmlList(html, target));
+        for (var i = 0; i < parsed.length; i++) {
+            var profile = ahProfileItem(parsed[i]);
+            if (profile) all.push(profile);
+        }
+        if (!all.length) {
+            var links = html.match(/<a\\b[^>]*href=["'][^"']*\\/creator\\/[^"']+["'][^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+            for (var j = 0; j < links.length; j++) {
+                var href = ahAttr(links[j], "href");
+                var slug = ahProfileSlug(href);
+                if (!slug) continue;
+                var title = ahAttr(links[j], "title") || ahAttr(links[j], "aria-label");
+                if (!title) {
+                    var image = links[j].match(/<img\\b[^>]*>/i);
+                    title = image ? ahAttr(image[0], "alt") : "";
+                }
+                if (!title) title = slug;
+                var imageUrl = "";
+                var imageTag = links[j].match(/<img\\b[^>]*>/i);
+                if (imageTag) imageUrl = ahAttr(imageTag[0], "src") || ahAttr(imageTag[0], "data-src");
+                all.push({sourceProfileId:slug,name:ahText(title),profileUrl:ahAbsolute(href),
+                    avatarUrl:ahAbsolute(imageUrl),intro:"",extraInfo:{}});
+            }
+        }
+    }
+    var start = (currentPage - 1) * pageSize;
+    var items = all.slice(start, start + pageSize);
+    var hasNext = start + pageSize < all.length;
+    java.log("[ASMRHoney作者目录] page=" + currentPage + " total=" + all.length + " count=" + items.length + " next=" + hasNext);
+    return { items: items, page: currentPage, nextPageUrl: hasNext ? String(currentPage + 1) : null, hasNext: hasNext };
 }
 function getProfile(profile, profileUrl) {
     var url = ahAbsolute(profileUrl || profile && profile.profileUrl || "");
