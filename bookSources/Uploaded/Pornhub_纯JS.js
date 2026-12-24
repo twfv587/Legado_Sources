@@ -411,10 +411,13 @@ function getProfileList(url, page, filters, cursor) {
     var currentPage = Math.max(1, parseInt(page || 1, 10) || 1);
     var base = PH_resolveUrl(url || "/pornstars");
     var target = cursor ? PH_resolveUrl(cursor) : base;
-    var params = PH_filterParams(filters || {});
-    if (params.length) {
-        target = target.replace(/[?&]page=\\d+/i, "").replace(/[?&]$/, "");
-        target += (target.indexOf("?") >= 0 ? "&" : "?") + params.join("&");
+
+    /* 首次请求拼接筛选；翻页沿用 nextPageUrl，避免重复追加参数。 */
+    if (!cursor) {
+        var params = PH_filterParams(filters || {});
+        if (params.length) {
+            target += (target.indexOf("?") >= 0 ? "&" : "?") + params.join("&");
+        }
     }
     target = PH_pageUrl(target, currentPage);
     var html = PH_requestHtml(target);
@@ -437,7 +440,7 @@ function getProfileList(url, page, filters, cursor) {
     return {
         items: items,
         page: currentPage,
-        nextPageUrl: hasNext ? PH_pageUrl(base, currentPage + 1) : null,
+        nextPageUrl: hasNext ? PH_pageUrl(target, currentPage + 1) : null,
         hasNext: hasNext
     };
 }
