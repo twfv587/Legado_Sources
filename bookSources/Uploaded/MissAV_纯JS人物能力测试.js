@@ -28,38 +28,8 @@ var config = {
     }),
     enabledCookieJar: true,
     enabledExplore: true,
-    exploreUrl: [
-        { title: "─── 快捷入口 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "🔥 最近更新", url: ROOT_URL + "/cn/new", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
-        { title: "✨ 新作上市", url: ROOT_URL + "/cn/release", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
-        { title: "🔞 无码流出", url: ROOT_URL + "/cn/uncensored-leak", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
-        { title: "─── 热门排行榜 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "🔥 今日热门", url: ROOT_URL + "/cn/today-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "📅 本周热门", url: ROOT_URL + "/cn/weekly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🏆 本月热门", url: ROOT_URL + "/cn/monthly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "─── 素人作品 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "👤 素人(分类)", url: ROOT_URL + "/cn/genres/%E7%B4%A0%E4%BA%BA", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🌸 SIRO", url: ROOT_URL + "/cn/siro", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "✨ LUXU", url: ROOT_URL + "/cn/luxu", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🎀 GANA", url: ROOT_URL + "/cn/gana", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "👑 PREMIUM", url: ROOT_URL + "/cn/maan", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🎓 S-CUTE", url: ROOT_URL + "/cn/scute", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "💫 ARA", url: ROOT_URL + "/cn/ara", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "─── 无码与厂牌 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "🎬 FC2", url: ROOT_URL + "/cn/fc2", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🎥 HEYZO", url: ROOT_URL + "/cn/heyzo", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🗼 东京热", url: ROOT_URL + "/cn/tokyohot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🛣️ 一本道", url: ROOT_URL + "/cn/1pondo", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🌴 Caribbean", url: ROOT_URL + "/cn/caribbeancom", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🌴 Caribpr", url: ROOT_URL + "/cn/caribbeancompr", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "👩 10musume", url: ROOT_URL + "/cn/10musume", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "👩 Pacopaco", url: ROOT_URL + "/cn/pacopacomama", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🎈 Gachinco", url: ROOT_URL + "/cn/gachinco", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🔞 XXX-AV", url: ROOT_URL + "/cn/xxxav", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "💔 人妻斩", url: ROOT_URL + "/cn/marriedslash", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "💃 顽皮4610", url: ROOT_URL + "/cn/naughty4610", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "💃 顽皮0930", url: ROOT_URL + "/cn/naughty0930", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } }
-    ],
+    // 发现分类完全由网站菜单动态解析；此测试源不再维护重复的静态分类表。
+    exploreUrl: [],
     lastUpdateTime: Date.now()
 };
 
@@ -310,6 +280,119 @@ function search(key, page, sortKey, filters) {
             " filters=" + (selectedFilter || "所有") + " url=" + target);
     } catch (ignored) {}
     return parseWorkList(requestHtml(target), target);
+}
+
+/**
+ * 从 MissAV 网站移动端菜单动态读取发现分类。
+ *
+ * 菜单结构约定：
+ * - 普通 a[href]：直接分类入口；
+ * - href="#" 的折叠标题：下一兄弟 span[x-show] 内的链接属于该分组；
+ * - 分组标题以 type:"text" 返回，分类链接以 type:"url" 返回。
+ *
+ * 仅收录当前站点的 /cn/ 或 /dm数字/cn/ 站内路径；
+ * 人物目录、收藏/历史、VIP、推广和外站链接不进入作品发现列表。
+ */
+function getExploreCategories() {
+    var html = requestHtml(baseUrl() + "/");
+    if (!html || html.length < 200) {
+        try { java.log("[MissAV动态分类] 首页 HTML 无效"); } catch (ignored) {}
+        return [];
+    }
+
+    var doc = Jsoup.parse(html, baseUrl() + "/");
+    var menuRoots = doc.select("div.relative.ml-4");
+    var result = [];
+    var seen = {};
+
+    function cleanMenuText(element) {
+        return textOf(element).replace(/选单/g, "").trim();
+    }
+
+    function addCategory(anchor) {
+        if (!anchor) return false;
+        var href = String(anchor.attr("href") || "").trim();
+        if (!href || href === "#" || /^javascript:/i.test(href)) return false;
+
+        var url = absoluteUrl(href);
+        var path = url.replace(/^https?:\/\/[^/]+/i, "").split("?")[0].replace(/\/+$/, "");
+        if (!/^\/(?:dm\d+\/)?cn\//i.test(path)) return false;
+
+        // 人物目录走 legado.profile 独立协议，不能交给普通作品 explore()。
+        if (/\/cn\/actresses(?:\/|$)/i.test(path)) return false;
+        // 收藏、个人记录、会员页不是公开作品分类。
+        if (/\/cn\/(?:vip|saved|playlists|history)(?:\/|$)/i.test(path)) return false;
+        if (/\/cn\/?$/i.test(path)) return false;
+
+        var title = cleanMenuText(anchor);
+        if (!title) return false;
+
+        // 同一路径可能同时出现在多个折叠分组中；按路径去重并保留菜单首次出现位置。
+        var key = path.toLowerCase().replace(/^\/dm\d+/, "");
+        if (seen[key]) return false;
+        seen[key] = true;
+        result.push({ title: title, url: url, type: "url" });
+        return true;
+    }
+
+    function parseMenuContainer(container) {
+        if (!container) return;
+        var children = container.children();
+        for (var i = 0; i < children.size(); i++) {
+            var child = children.get(i);
+            if (String(child.tagName()).toLowerCase() !== "a") continue;
+
+            var href = String(child.attr("href") || "").trim();
+            var next = child.nextElementSibling();
+
+            if (href === "#" && next && String(next.tagName()).toLowerCase() === "span") {
+                var groupName = cleanMenuText(child);
+                var groupItems = next.select("a[href]");
+                var validItems = [];
+                for (var g = 0; g < groupItems.size(); g++) {
+                    var item = groupItems.get(g);
+                    var itemHref = String(item.attr("href") || "").trim();
+                    var itemUrl = absoluteUrl(itemHref);
+                    var itemPath = itemUrl.replace(/^https?:\/\/[^/]+/i, "").split("?")[0].replace(/\/+$/, "");
+                    if (!/^\/(?:dm\d+\/)?cn\//i.test(itemPath)) continue;
+                    if (/\/cn\/(?:actresses|vip|saved|playlists|history)(?:\/|$)/i.test(itemPath)) continue;
+                    if (/\/cn\/?$/i.test(itemPath)) continue;
+                    validItems.push(item);
+                }
+                if (validItems.length > 0) {
+                    result.push({
+                        title: groupName,
+                        type: "text",
+                        style: { layout_flexBasisPercent: 1, layout_flexGrow: 1 }
+                    });
+                    for (var k = 0; k < validItems.length; k++) addCategory(validItems[k]);
+                }
+            } else if (href !== "#") {
+                addCategory(child);
+            }
+        }
+    }
+
+    if (menuRoots.size() > 0) {
+        for (var r = 0; r < menuRoots.size(); r++) {
+            var root = menuRoots.get(r);
+            var containers = root.select(".py-1");
+            if (containers.size() > 0) {
+                for (var c = 0; c < containers.size(); c++) parseMenuContainer(containers.get(c));
+            } else {
+                parseMenuContainer(root);
+            }
+        }
+    } else {
+        // 兼容网站调整外层菜单容器 class，但保留相同的菜单子节点结构。
+        var fallbacks = doc.select("div.py-1");
+        for (var f = 0; f < fallbacks.size(); f++) parseMenuContainer(fallbacks.get(f));
+    }
+
+    try {
+        java.log("[MissAV动态分类] 菜单容器=" + menuRoots.size() + " 分类数=" + result.length);
+    } catch (ignored) {}
+    return result;
 }
 
 /**
