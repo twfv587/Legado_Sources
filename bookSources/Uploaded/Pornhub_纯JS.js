@@ -629,31 +629,56 @@ function PH_getBookIntro(html) {
 
 function PH_extractProfileLinks(html) {
     var sourceHtml = String(html || "");
-    var re = /<a\b[^>]*href=["']([^"']*(?:\/model\/|\/pornstar\/)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/ig;
     var names = [];
     var variables = {};
     var seen = {};
-    var m;
-    while ((m = re.exec(sourceHtml)) !== null) {
-        var href = phAbsUrl(phDecode(m[1]));
-        var name = phText(m[2]);
-        if (!name) {
-            var tag = m[0].substring(0, m[0].indexOf(">") + 1);
-            name = phText(phAttr(tag, "title"));
-        }
-        if (!href || !name || seen[href]) continue;
+
+    function addProfile(href, name) {
+        href = phAbsUrl(phDecode(href || ""));
+        name = phText(name || "");
+        if (!href || !name || seen[href]) return;
         seen[href] = true;
         names.push(name);
         variables["profileUrl:" + name] = href;
     }
+
+    /* 上传者：watchPageUpdated.userContainer */
+    var userBlocks = phBlocks(sourceHtml, "div", "userContainer");
+    for (var u = 0; u < userBlocks.length; u++) {
+        var block = userBlocks[u];
+        var userLink = /<a\b[^>]*href=["']([^"']*(?:\/model\/|\/pornstar\/)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/i.exec(block);
+        if (!userLink) continue;
+        var userName = phClassText(block, "usernameWrapper");
+        if (!userName) userName = phText(userLink[2]);
+        /* usernameWrapper 可能包含认证徽章，优先取其中第一个人物链接文本 */
+        var nameLink = /<a\b[^>]*href=["'][^"']*(?:\/model\/|\/pornstar\/)[^"']*["'][^>]*>([\s\S]*?)<\/a>/i.exec(block);
+        if (nameLink) userName = phText(nameLink[1]);
+        addProfile(userLink[1], userName);
+    }
+
+    /* 演员：watchPageUpdated.pornstarsWrapper */
+    var actorBlocks = phBlocks(sourceHtml, "div", "pornstarsWrapper");
+    for (var a = 0; a < actorBlocks.length; a++) {
+        var re = /<a\b[^>]*href=["']([^"']*(?:\/model\/|\/pornstar\/)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/ig;
+        var m;
+        while ((m = re.exec(actorBlocks[a])) !== null) {
+            var tag = m[0].substring(0, m[0].indexOf(">") + 1);
+            var name = phText(m[2]);
+            if (!name) name = phText(phAttr(tag, "title"));
+            addProfile(m[1], name);
+        }
+    }
+
     return {names: names, variables: variables};
 }
 
 function PH_getBookAuthor(html, url) {
     if (/\/(?:model|pornstar)\//i.test(url)) return "";
-    return phClassText(html, "usernameWrap") ||
-        phClassText(html, "performerNameInfo") ||
-        phClassText(html, "usernameLink");
+    var links = PH_extractProfileLinks(html);
+    return links.names.length ? links.names[0] :
+        (phClassText(html, "usernameWrapper") ||
+         phClassText(html, "usernameWrap") ||
+         phClassText(html, "usernameLink"));
 }
 
 function PH_getTocUrl(url) {
