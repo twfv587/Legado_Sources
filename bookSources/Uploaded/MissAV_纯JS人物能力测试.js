@@ -165,7 +165,17 @@ function parseWorkList(html, sourcePageUrl) {
 
     for (var i = 0; i < cards.size(); i++) {
         var card = cards.get(i);
+        // 兼容 MissAV 当前封面结构：relative aspect-w-16 aspect-h-9，
+        // 分类与时长分别位于封面容器内的 left-1 / right-1 角标节点。
         var thumbnail = card.selectFirst(".thumbnail");
+        if (!thumbnail) {
+            thumbnail = card.selectFirst("div.relative.aspect-w-16.aspect-h-9");
+        }
+        if (!thumbnail &&
+            /(^|\s)aspect-w-16(\s|$)/.test(String(card.className() || "")) &&
+            /(^|\s)aspect-h-9(\s|$)/.test(String(card.className() || ""))) {
+            thumbnail = card;
+        }
         var titleLink = card.selectFirst(".my-2 a.text-secondary");
         if (!thumbnail || !titleLink) continue;
 
