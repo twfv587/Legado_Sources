@@ -54,7 +54,7 @@ var config = {
             "list.push({title:'🔥 最近更新', url: makeUrl('/cn/new'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.5}});",
             "list.push({title:'✨ 新作上市', url: makeUrl('/cn/release'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.5}});",
             "list.push({title:'🔞 无码流出', url: makeUrl('/cn/uncensored-leak'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.5}});",
-            "list.push({title:'👑 女优排行', url: makeUrl('/cn/actresses/ranking'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.5}});",
+            "",
             "list.push({title:'─── 热门排行榜 ───', style:{layout_flexGrow:1, layout_flexBasisPercent:1}});",
             "list.push({title:'🔥 今日热门', url: makeUrl('/cn/today-hot'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
             "list.push({title:'📅 本周热门', url: makeUrl('/cn/weekly-hot'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
@@ -82,39 +82,6 @@ var config = {
             "list.push({title:'💃 顽皮4610', url: makeUrl('/cn/naughty4610'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
             "list.push({title:'💃 顽皮0930', url: makeUrl('/cn/naughty0930'), style:{layout_flexGrow:1, layout_flexBasisPercent:0.33}});",
             "",
-            "list.push({title:'─── 女优高级筛选 ───', style:{layout_flexGrow:1, layout_flexBasisPercent:1}});",
-            "var heights=['不限','131-135cm','136-140cm','141-145cm','146-150cm','151-155cm','156-160cm','161-165cm','166-170cm','171-175cm','176-180cm','181-185cm','186-190cm'];",
-            "var cups=['不限','A罩杯','B罩杯','C罩杯','D罩杯','E罩杯','F罩杯','G罩杯','H罩杯','I罩杯','J罩杯','K罩杯','L罩杯','M罩杯','N罩杯','O罩杯','P罩杯'];",
-            "var ages=['不限','0-20','20-30','30-40','40-50','50-60','60-99'];",
-            "var debutYears=['不限'];",
-            "for(var y=2025; y>=2000; y--) debutYears.push(y+'以前');",
-            "var sorts=['影片最多','最新出道'];",
-            "",
-            "function addSelect(title, chars, def) {",
-            "    list.push({title:title, type:'select', action:'java.refreshExplore()', chars:chars, default:infoMap[title]||def, style:{layout_flexGrow:1, layout_flexBasisPercent:0.5}});",
-            "}",
-            "addSelect('身高', heights, '不限');",
-            "addSelect('罩杯', cups, '不限');",
-            "addSelect('年龄', ages, '不限');",
-            "addSelect('出道年份', debutYears, '不限');",
-            "addSelect('排序', sorts, '影片最多');",
-            "",
-            "var height=String(infoMap['身高']||'不限');",
-            "var cup=String(infoMap['罩杯']||'不限');",
-            "var age=String(infoMap['年龄']||'不限');",
-            "var debut=String(infoMap['出道年份']||'不限');",
-            "var sort=String(infoMap['排序']||'影片最多');",
-            "",
-            "var params=[];",
-            "if(height!='不限') params.push('height='+encodeURIComponent(height.replace(/cm/gi,'')));",
-            "if(cup!='不限') params.push('cup='+encodeURIComponent(cup.replace(/罩杯/g,'')));",
-            "if(age!='不限') params.push('age='+encodeURIComponent(age));",
-            "if(debut!='不限'){ var ym=debut.match(/[0-9]{4}/); if(ym) params.push('debut='+ym[0]); }",
-            "params.push('sort='+(sort=='最新出道'?'debut':'videos'));",
-            "",
-            "var actressUrl = base + '/cn/actresses?' + params.join('&');",
-            "actressUrl += '{{page == 1 ? \"\" : \"&page=\"}}{{page == 1 ? \"\" : page}}';",
-            "list.push({title:'🔍 应用女优筛选条件', url:actressUrl, style:{layout_flexGrow:1, layout_flexBasisPercent:1}});",
             "",
             "JSON.stringify(list);"
         ].join("\n") + "\n</js>",
@@ -503,41 +470,16 @@ function getProfileCapabilities() {
                 id: "actress-filter",
                 title: "女优筛选",
                 url: baseUrl() + "/cn/actresses",
-                itemType: "profile",
-                filters: [
-                    { key: "height", label: "身高", type: "select", values: ["不限", "131-135cm", "136-140cm", "141-145cm", "146-150cm", "151-155cm", "156-160cm", "161-165cm", "166-170cm", "171-175cm", "176-180cm", "181-185cm", "186-190cm"] },
-                    { key: "cup", label: "罩杯", type: "select", values: cupValues },
-                    { key: "age", label: "年龄", type: "select", values: ["不限", "0-20", "20-30", "30-40", "40-50", "50-60", "60-99"] },
-                    { key: "debut", label: "出道年份", type: "select", values: debutYears },
-                    { key: "sort", label: "排序", type: "select", values: ["影片最多", "最新出道"] }
-                ]
+                itemType: "profile"
             }
         ]
     };
 }
 
 function profileListUrl(url, page, filters) {
-    var target = absoluteUrl(url);
-    filters = filters || {};
-    if (/\/cn\/actresses\/?$/i.test(target)) {
-        var params = [];
-        var height = String(filters.height || "不限");
-        var cup = String(filters.cup || "不限");
-        var age = String(filters.age || "不限");
-        var debut = String(filters.debut || "不限");
-        var sort = String(filters.sort || "影片最多");
-
-        if (height !== "不限") params.push("height=" + encodeURIComponent(height.replace(/cm/gi, "")));
-        if (cup !== "不限") params.push("cup=" + encodeURIComponent(cup.replace(/罩杯/g, "")));
-        if (age !== "不限") params.push("age=" + encodeURIComponent(age));
-        if (debut !== "不限") {
-            var year = debut.match(/\d{4}/);
-            if (year) params.push("debut=" + year[0]);
-        }
-        params.push("sort=" + (sort === "最新出道" ? "debut" : "videos"));
-        target = baseUrl() + "/cn/actresses?" + params.join("&");
-    }
-    return pageUrl(target, page || 1);
+    // MissAV 女优目录与排行均使用网站原生列表，不附加筛选或排序参数。
+    // 目录入口只负责分页；作品筛选/排序仅属于人物详情页的全部作品列表。
+    return pageUrl(url, page || 1);
 }
 
 function parseProfileList(html, sourcePageUrl, page) {
