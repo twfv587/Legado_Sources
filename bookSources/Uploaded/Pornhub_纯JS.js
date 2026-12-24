@@ -498,7 +498,7 @@ function getBookInfo(book) {
 function PH_hasNextPage(html, currentPage) {
     var nextPage = (parseInt(currentPage, 10) || 1) + 1;
     var escaped = String(nextPage);
-    var re = new RegExp("[?&]page=" + escaped + "(?:&|[\\\"'<>#]|$)", "i");
+    var re = new RegExp("[?&]page=" + escaped + "(?:&|[\"'<>#]|$)", "i");
     return re.test(String(html || "")) || /rel=[\\\"']next[\\\"']/i.test(String(html || ""));
 }
 
