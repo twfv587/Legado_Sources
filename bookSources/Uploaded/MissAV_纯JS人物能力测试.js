@@ -30,7 +30,7 @@ var config = {
     exploreUrl: "<js>
 var raw = String(java.get('ms_base') || source.get('ms_base') || 'www.missav09.com').trim();
 if (raw.indexOf('http') !== 0) raw = 'https://' + raw;
-var mHost = raw.match(/^(https?:\\/\\/[^\\/]+)/i);
+var mHost = raw.match(/^(https?:\/\/[^\/]+)/i);
 var base = (mHost && mHost[1] && mHost[1].length > 8) ? mHost[1] : 'https://www.missav09.com';
 var curSort = String(source.get('global_sort') || '默认排序');
 var sortMap = {'默认排序':'', '发行日期':'released_at', '最近更新':'published_at', '收藏数':'saved', '今日浏览':'today_views', '本周浏览':'weekly_views', '本月浏览':'monthly_views', '总浏览':'views'};
@@ -426,7 +426,7 @@ function playerSources(html, referer) {
     }
 
     function proxyUrl(value) {
-        var url = String(value || "").replace(/\\\//g, "/").replace(/&amp;/g, "&");
+        var url = String(value || "").replace(/\\//g, "/").replace(/&amp;/g, "&");
         if (!/^https?:\/\//i.test(url)) return "";
         if (url.indexOf("/jmpres/") >= 0) return url;
         return url.replace(/^https:\/\/((?:[a-z0-9-]+\.)+[a-z]{2,})\//i, baseUrl() + "/jmpres/$1/");
