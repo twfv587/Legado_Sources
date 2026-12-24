@@ -196,11 +196,82 @@ function search(key, page) {
     return parseWorkList(requestHtml(pageUrl(url, page || 1)), url);
 }
 
-function explore(url, page) {
-    var target = pageUrl(url, page || 1);
+/**
+ * 普通作品列表可用的原生排序选项。
+ * 排序参数与 MissAV 页面链接一致，由网站服务端排序。
+ */
+function getExploreSorts(url) {
+    return [
+        { key: "released_at", label: "发行日期" },
+        { key: "published_at", label: "最近更新" },
+        { key: "saved", label: "收藏数" },
+        { key: "today_views", label: "今日浏览数" },
+        { key: "weekly_views", label: "本週浏览数" },
+        { key: "monthly_views", label: "本月浏览数" },
+        { key: "views", label: "总浏览数" }
+    ];
+}
+
+/**
+ * 普通作品列表原生筛选。
+ * “所有”不传 filters，其余值直接映射 MissAV 的 filters 参数。
+ */
+function getExploreFilters(url) {
+    return [
+        { key: "filters", label: "作品类型", type: "select", values: ["所有", "单人作品", "多人作品", "中文字幕"] }
+    ];
+}
+
+function selectedExploreFilter(filters) {
+    filters = filters || {};
+    var value = String(filters.filters || filters.filter || "").trim();
+    var mapping = {
+        "所有": "",
+        "单人作品": "individual",
+        "多人作品": "multiple",
+        "中文字幕": "chinese-subtitle",
+        "individual": "individual",
+        "multiple": "multiple",
+        "chinese-subtitle": "chinese-subtitle"
+    };
+    return Object.prototype.hasOwnProperty.call(mapping, value) ? mapping[value] : "";
+}
+
+/**
+ * 普通作品列表。
+ * @param url 当前 exploreUrl
+ * @param page 页码
+ * @param sortKey getExploreSorts 返回的排序 key
+ * @param filters getExploreFilters 返回的筛选键值对象
+ */
+function explore(url, page, sortKey, filters) {
+    var target = absoluteUrl(url);
     if (/\/cn\/actresses(?:\/|$)/i.test(target)) {
         throw "人物目录必须通过 getProfileList 读取，不能进入作品 explore 链路";
     }
+
+    var allowedSorts = {
+        released_at: true,
+        published_at: true,
+        saved: true,
+        today_views: true,
+        weekly_views: true,
+        monthly_views: true,
+        views: true
+    };
+    var selectedSort = allowedSorts[String(sortKey || "")] ? String(sortKey) : "";
+    var selectedFilter = selectedExploreFilter(filters);
+
+    // 与人物作品列表保持一致：由 MissAV 服务端执行排序和筛选。
+    target = setProfileQueryParam(target, "filters", selectedFilter);
+    if (selectedSort) target = setProfileQueryParam(target, "sort", selectedSort);
+    else target = setProfileQueryParam(target, "sort", "");
+
+    target = pageUrl(target, page || 1);
+    try {
+        java.log("[MissAV普通作品列表] sort=" + (selectedSort || "网站默认") +
+            " filters=" + (selectedFilter || "所有") + " url=" + target);
+    } catch (ignored) {}
     return parseWorkList(requestHtml(target), target);
 }
 
