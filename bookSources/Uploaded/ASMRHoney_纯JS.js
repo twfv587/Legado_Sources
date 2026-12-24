@@ -26,10 +26,10 @@ var config = {
     respondTime: 180000,
     exploreUrl: [
         { title: "─── 内容发现 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "🔥 最近更新", url: ROOT_URL + "/data/clips-page-1.json?region=all&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
-        { title: "🇨🇳 中文作品", url: ROOT_URL + "/data/clips-page-1.json?region=zh&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
-        { title: "🇯🇵 日韩作品", url: ROOT_URL + "/data/clips-page-1.json?region=jp-kr&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
-        { title: "🌎 欧美作品", url: ROOT_URL + "/data/clips-page-1.json?region=western&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "🔥 最近更新", url: ROOT_URL + "/data/clips-search.json?region=all&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "🇨🇳 中文作品", url: ROOT_URL + "/data/clips-search.json?region=zh&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "🇯🇵 日韩作品", url: ROOT_URL + "/data/clips-search.json?region=jp-kr&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "🌎 欧美作品", url: ROOT_URL + "/data/clips-search.json?region=western&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
         { title: "─── 作者 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
         { title: "👤 作者目录", url: ROOT_URL + "/creators/", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } }
     ],
@@ -220,37 +220,59 @@ function ahGetName(slug) {
 
 function ahLangName(code){var m={'mixed':'混合','zh':'中文','zh-cn':'中文','zh-tw':'繁体中文','ja':'日语','jp':'日语','ko':'韩语','kr':'韩语','en':'英语','jp-kr':'日韩','western':'欧美','all':'全站'};var c=String(code||'').toLowerCase().trim();return m[c]||(c?c.toUpperCase():'未知');}
 
-function ahList(s,url){
-    var dict=ahGetDicts();
-    var d=ahJson(s);var a=d&&Array.isArray(d.clips)?d.clips.slice():[];var u=String(url||'');
-    var r=ahParam(u,'region')||'all';
-    var active=/[?&]ah_active=1(?:&|$)/.test(u);
-    var wantedRaw=ahParam(u,'ah_tags');var wanted=wantedRaw?wantedRaw.split(',').filter(function(x){return !!x;}):[];
-    var mode=ahParam(u,'ah_mode')==='or'?'or':'and';
-    var out=[];
-    for(var i=0;i<a.length;i++){
-        var c=a[i];if(!c||!c.slug||!c.title)continue;if(c.status&&c.status!=='published')continue;
-        
-        var authReg = c.creator ? dict.regions[String(c.creator).toLowerCase()] : '';
-        if(r === 'zh' && authReg !== 'zh') continue;
-        if(r === 'jp-kr' && authReg !== 'jp-kr') continue;
-        if(r === 'western' && authReg !== 'western') continue;
-        
-        if(active&&wanted.length){
-            var raw=[];['tags','tagSlugs','triggers','tag_slugs','triggerSlugs'].forEach(function(k){var value=c[k];if(value==null)return;if(Array.isArray(value)){raw=raw.concat(value);}else if(typeof value==='string'){raw=raw.concat(value.split(/[,，、;；|]+|\s+/));}else if(typeof value==='object'){raw.push(value);}});
-            var actual=[];function addTag(v){if(v==null)return;if(typeof v==='object'){['slug','tagSlug','tag_slug','id','name','tag','label'].forEach(function(k){if(v[k]!=null)addTag(v[k]);});return;}v=String(v).toLowerCase().trim().replace(/^#+|#+$/g,'');if(v&&actual.indexOf(v)<0){actual.push(v);}}
-            raw.forEach(addTag);
-            var normalizedWanted=wanted.map(function(t){return String(t).toLowerCase().trim();});
-            var ok=mode==='and'?normalizedWanted.every(function(t){return actual.indexOf(t)>=0;}):normalizedWanted.some(function(t){return actual.indexOf(t)>=0;});
-            if(!ok)continue;
+function ahCreatorRegion(clip, dict) {
+    var creator = String(clip && clip.creator || "").toLowerCase().trim();
+    var known = creator && dict && dict.regions ? String(dict.regions[creator] || "").toLowerCase() : "";
+    if (known === "zh" || known === "jp-kr" || known === "western") return known;
+    if (clip && clip.zhOnly === true) return "zh";
+    var language = String(clip && clip.language || "").toLowerCase().trim();
+    if (language === "zh" || language === "zh-cn" || language === "zh-tw") return "zh";
+    if (language === "ja" || language === "jp" || language === "ko" || language === "kr") return "jp-kr";
+    if (language === "en" || language === "mixed") return "western";
+    return "";
+}
+function ahList(s, url) {
+    var dict = ahGetDicts();
+    var data = ahJson(s);
+    var clips = data && Array.isArray(data.clips) ? data.clips : [];
+    var region = ahParam(url, "region") || "all";
+    var active = /[?&]ah_active=1(?:&|$)/.test(String(url || ""));
+    var wantedRaw = ahParam(url, "ah_tags");
+    var wanted = wantedRaw ? wantedRaw.split(",").filter(function(v) { return !!v; }) : [];
+    var mode = ahParam(url, "ah_mode") === "or" ? "or" : "and";
+    var output = [];
+    for (var i = 0; i < clips.length; i++) {
+        var clip = clips[i];
+        if (!clip || !clip.slug || !clip.title) continue;
+        if (clip.status && clip.status !== "published") continue;
+        if (region !== "all" && ahCreatorRegion(clip, dict) !== region) continue;
+        if (active && wanted.length) {
+            var actual = [];
+            var fields = ["tags", "tagSlugs", "triggers", "tag_slugs", "triggerSlugs"];
+            for (var f = 0; f < fields.length; f++) {
+                var values = clip[fields[f]];
+                if (values == null) continue;
+                if (!Array.isArray(values)) values = String(values).split(/[,，、;；|]+|\\s+/);
+                for (var j = 0; j < values.length; j++) {
+                    var tag = values[j];
+                    if (tag && typeof tag === "object") tag = tag.slug || tag.tagSlug || tag.id || tag.name || "";
+                    tag = String(tag || "").toLowerCase().trim();
+                    if (tag && actual.indexOf(tag) < 0) actual.push(tag);
+                }
+            }
+            var normalized = wanted.map(function(v) { return String(v).toLowerCase().trim(); });
+            var matched = mode === "and"
+                ? normalized.every(function(v) { return actual.indexOf(v) >= 0; })
+                : normalized.some(function(v) { return actual.indexOf(v) >= 0; });
+            if (!matched) continue;
         }
-        if(dict.playCounts&&dict.playCounts[c.slug]!==undefined)c.playCount=dict.playCounts[c.slug];
-        
-        if(c.creator) c.creator = ahGetName(c.creator);
-        
-        c._type='clip';out.push(c);
+        if (dict.playCounts && dict.playCounts[clip.slug] !== undefined) {
+            clip.playCount = dict.playCounts[clip.slug];
+        }
+        clip._type = "clip";
+        output.push(clip);
     }
-    out=ahSortClips(out,u);return out.map(function(c){return JSON.stringify(c);});
+    return ahSortClips(output, url).map(function(item) { return JSON.stringify(item); });
 }
 
 function ahSearchAll(resultHtml, url) {
@@ -384,24 +406,19 @@ function ahBuildApiUrl(base, page, sortKey, filters, keyword) {
     var sort = String(sortKey || ahParam(base, "ah_sort") || "updated");
     if (["views", "duration", "updated"].indexOf(sort) < 0) sort = "updated";
     var conditions = ahBuildConditions(base, filters);
-    var hasTags = !!ahParam(conditions, "ah_tags");
-    var isSearch = keyword != null && String(keyword).trim() !== "";
     var region = ahParam(conditions, "region") || "all";
-    var target;
-    if (isSearch || sort !== "updated" || hasTags) {
-        target = ROOT_URL + "/data/clips-search.json";
-    } else {
-        target = ROOT_URL + "/data/clips-page-" + Math.max(1, Number(page) || 1) + ".json";
-    }
+    var tags = ahParam(conditions, "ah_tags");
+    var mode = ahParam(conditions, "ah_mode") || "and";
+    var target = ROOT_URL + "/data/clips-search.json";
     target = ahQuery(target, "region", region);
     target = ahQuery(target, "ah_sort", sort);
-    if (isSearch) target = ahQuery(target, "ah_q", String(keyword).trim());
-    if (hasTags) {
+    if (keyword != null && String(keyword).trim()) target = ahQuery(target, "ah_q", String(keyword).trim());
+    if (tags) {
         target = ahQuery(target, "ah_active", "1");
-        target = ahQuery(target, "ah_tags", ahParam(conditions, "ah_tags"));
-        target = ahQuery(target, "ah_mode", ahParam(conditions, "ah_mode") || "and");
+        target = ahQuery(target, "ah_tags", tags);
+        target = ahQuery(target, "ah_mode", mode);
     }
-    if (page > 1 && (isSearch || sort !== "updated" || hasTags)) target = ahQuery(target, "page", page);
+    if (Number(page) > 1) target = ahQuery(target, "page", Math.max(1, Number(page)));
     return target;
 }
 function ahWorkFromClip(item) {
@@ -424,36 +441,28 @@ function ahWorkFromClip(item) {
     };
 }
 function ahItemsFromApi(data, url, keyword) {
-    var parsed = ahJson(data);
-    var clips = parsed && Array.isArray(parsed.clips) ? parsed.clips : [];
-    /* ahList 同时执行原源的区域、标签 AND/OR、播放量补充与排序逻辑。 */
     var normalized = ahParseJsonItems(ahList(data, url));
     var result = [];
     var seen = {};
     var kw = String(keyword || "").toLowerCase().trim();
+    var dict = ahGetDicts();
     for (var i = 0; i < normalized.length; i++) {
         var item = normalized[i];
         if (kw) {
             var title = String(item.title || "").toLowerCase();
             var creator = String(item.creator || "").toLowerCase();
-            var creatorName = creator;
-            var dict = ahGetDicts();
-            if (dict.creators[String(creator).toLowerCase()]) creatorName = String(dict.creators[String(creator).toLowerCase()]).toLowerCase();
-            if (title.indexOf(kw) < 0 && creator.indexOf(kw) < 0 && creatorName.indexOf(kw) < 0) continue;
+            var creatorName = dict.creators[String(item.creator || "").toLowerCase()] || creator;
+            creatorName = String(creatorName).toLowerCase();
+            var titleEn = String(item.title_en || "").toLowerCase();
+            var titleJa = String(item.title_ja || "").toLowerCase();
+            var titleKo = String(item.title_ko || "").toLowerCase();
+            if (title.indexOf(kw) < 0 && titleEn.indexOf(kw) < 0 && titleJa.indexOf(kw) < 0 &&
+                titleKo.indexOf(kw) < 0 && creator.indexOf(kw) < 0 && creatorName.indexOf(kw) < 0) continue;
         }
         var work = ahWorkFromClip(item);
         if (!work || seen[work.bookUrl]) continue;
         seen[work.bookUrl] = true;
         result.push(work);
-    }
-    if (!result.length && !kw && clips.length) {
-        for (var j = 0; j < clips.length; j++) {
-            var fallback = ahWorkFromClip(clips[j]);
-            if (fallback && !seen[fallback.bookUrl]) {
-                seen[fallback.bookUrl] = true;
-                result.push(fallback);
-            }
-        }
     }
     return result;
 }
@@ -685,52 +694,56 @@ function ahProfilesFromStreamers(raw) {
     });
     return result;
 }
-function getProfileList(url, page, filters, cursor) {
-    var currentPage = Math.max(1, Number(cursor && /^\d+$/.test(String(cursor)) ? cursor : page) || 1);
-    var pageSize = 30;
-    var all = [];
-    var raw = "";
-    /* 作者目录优先读取书源原本就使用的 streamers.json，避免依赖网页卡片 class。 */
-    try {
-        raw = ahRequest(ROOT_URL + "/data/streamers.json");
-        all = ahProfilesFromStreamers(raw);
-    } catch (e) {
-        java.log("[ASMRHoney作者目录] streamers.json 读取失败：" + e);
-    }
-    /* API 暂不可用时，再从作者目录 HTML 中宽松提取 /creator/ 链接。 */
-    if (!all.length) {
-        var target = cursor && !/^\d+$/.test(String(cursor)) ? ahAbsolute(cursor) : ahPageUrl(url || (ROOT_URL + "/creators/"), currentPage);
-        var html = ahRequest(target);
-        var parsed = ahParseJsonItems(ahHtmlList(html, target));
-        for (var i = 0; i < parsed.length; i++) {
-            var profile = ahProfileItem(parsed[i]);
-            if (profile) all.push(profile);
+function ahCreatorCardProfiles(html) {
+    var sourceHtml = String(html || "");
+    var cards = sourceHtml.match(/<a\\b(?=[^>]*\\bclass=[\"'][^\\"']*\\bclip-card\\s+creator-card\\b[^\\"']*[\"'])[^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+    var result = [];
+    var seen = {};
+    for (var i = 0; i < cards.length; i++) {
+        var card = cards[i];
+        var href = ahAttr(card.match(/^<a\\b[^>]*>/i) ? card.match(/^<a\\b[^>]*>/i)[0] : card, "href");
+        var slug = ahProfileSlug(href);
+        if (!slug || seen[slug.toLowerCase()]) continue;
+        var heading = card.match(/<h3\\b[^>]*>([\\s\\S]*?)<\\/h3>/i);
+        var headingHtml = heading ? heading[0] : "";
+        var name = ahAttr(headingHtml, "data-creator-zh") || ahText(heading ? heading[1] : "");
+        if (!name) name = slug;
+        var image = card.match(/<img\\b[^>]*>/i);
+        var imageUrl = image ? (ahAttr(image[0], "src") || ahAttr(image[0], "data-src")) : "";
+        if (!imageUrl) {
+            var source = card.match(/<source\\b[^>]*srcset=[\"']([^\"']+)/i);
+            if (source) imageUrl = source[1].split(",")[0].trim().split(/\\s+/)[0];
         }
-        if (!all.length) {
-            var links = html.match(/<a\b[^>]*href=["'][^"']*\/creator\/[^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || [];
-            for (var j = 0; j < links.length; j++) {
-                var href = ahAttr(links[j], "href");
-                var slug = ahProfileSlug(href);
-                if (!slug) continue;
-                var title = ahAttr(links[j], "title") || ahAttr(links[j], "aria-label");
-                if (!title) {
-                    var image = links[j].match(/<img\b[^>]*>/i);
-                    title = image ? ahAttr(image[0], "alt") : "";
-                }
-                if (!title) title = slug;
-                var imageUrl = "";
-                var imageTag = links[j].match(/<img\b[^>]*>/i);
-                if (imageTag) imageUrl = ahAttr(imageTag[0], "src") || ahAttr(imageTag[0], "data-src");
-                all.push({sourceProfileId:slug,name:ahText(title),profileUrl:ahAbsolute(href),
-                    avatarUrl:ahAbsolute(imageUrl),intro:"",extraInfo:{}});
+        var meta = card.match(/<div\\b[^>]*class=[\"'][^\\"']*\\bclip-meta\\b[^\\"']*[\"'][^>]*>([\\s\\S]*?)<\\/div>/i);
+        var countMatch = ahText(meta ? meta[1] : "").match(/([0-9,]+)/);
+        var count = countMatch ? Number(countMatch[1].replace(/,/g, "")) : null;
+        var tags = [];
+        var tagRe = /data-trigger-slug=[\"']([^\"']+)[\"']/gi;
+        var tagMatch;
+        while ((tagMatch = tagRe.exec(card)) !== null) tags.push(tagMatch[1]);
+        seen[slug.toLowerCase()] = true;
+        result.push({
+            sourceProfileId: slug,
+            name: name,
+            profileUrl: ahAbsolute(href),
+            avatarUrl: ahAbsolute(imageUrl),
+            intro: tags.length ? ahTranslateTags(tags) : "",
+            workCount: count,
+            extraInfo: {
+                creatorEn: ahAttr(headingHtml, "data-creator-en"),
+                creatorJa: ahAttr(headingHtml, "data-creator-ja"),
+                creatorKo: ahAttr(headingHtml, "data-creator-ko")
             }
-        }
+        });
     }
-    var start = (currentPage - 1) * pageSize;
-    var items = all.slice(start, start + pageSize);
-    var hasNext = start + pageSize < all.length;
-    java.log("[ASMRHoney作者目录] page=" + currentPage + " total=" + all.length + " count=" + items.length + " next=" + hasNext);
-    return { items: items, page: currentPage, nextPageUrl: hasNext ? String(currentPage + 1) : null, hasNext: hasNext };
+    return result;
+}
+function getProfileList(url, page, filters, cursor) {
+    var target = ROOT_URL + "/creators/";
+    var html = ahRequest(target);
+    var items = ahCreatorCardProfiles(html);
+    java.log("[ASMRHoney作者目录] url=" + target + " total=" + items.length + " singlePage=true");
+    return { items: items, page: 1, nextPageUrl: null, hasNext: false };
 }
 function getProfile(profile, profileUrl) {
     var url = ahAbsolute(profileUrl || profile && profile.profileUrl || "");
