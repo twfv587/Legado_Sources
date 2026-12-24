@@ -637,7 +637,12 @@ function setProfileQueryParam(url, key, value) {
     var target = String(url || "");
     var pattern = new RegExp("([?&])" + key + "=[^&]*", "ig");
     target = target.replace(pattern, "");
-    target = target.replace(/\\?&/, "?").replace(/[?&]$/, "");
+    target = target.replace(/\\?&/g, "?").replace(/&&+/g, "&").replace(/[?&]$/, "");
+    // 删除原 query 的第一个参数后，若只剩 &param，则恢复为 ?param。
+    if (target.indexOf("?") < 0) {
+        var firstAmp = target.indexOf("&");
+        if (firstAmp >= 0) target = target.substring(0, firstAmp) + "?" + target.substring(firstAmp + 1);
+    }
     if (value) target += (target.indexOf("?") >= 0 ? "&" : "?") + key + "=" + encodeURIComponent(value);
     return target;
 }
