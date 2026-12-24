@@ -420,6 +420,270 @@ function explore(url, page, sortKey, filters) {
     return PH_parseListing(html, target);
 }
 
+
+/* ==========================================================
+ * 第二阶段：作品详情、目录与多清晰度播放
+ * 演员/频道继续沿用原书源的虚拟作品入口，不伪装成 Profile。
+ * ========================================================== */
+
+function PH_profileOrChannelName(html, url) {
+    if (/\/channels\/[^\/?#]+/i.test(url)) {
+        var channel = phChannelName(html);
+        if (channel) return channel;
+    }
+    if (/\/(?:model|pornstar)\//i.test(url)) {
+        var model = phModelName(html);
+        if (model) return model;
+    }
+    var title = phGetMeta(html, "og:title") || phPageTitle(html);
+    return phText(title);
+}
+
+function PH_getBookCover(html, url) {
+    if (/\/channels\/[^\/?#]+/i.test(url)) {
+        var channelCover = phChannelCover(html);
+        if (channelCover) return phAbsUrl(channelCover);
+    }
+    var cover = phGetMeta(html, "og:image") || phGetMeta(html, "twitter:image") || "";
+    if (!cover) cover = phImage(html);
+    return cover ? phAbsUrl(cover) : "";
+}
+
+function PH_getBookIntro(html) {
+    var intro = phGetMeta(html, "og:description") ||
+        phGetMeta(html, "description") ||
+        phClassText(html, "description") ||
+        phClassText(html, "videoDescription");
+    return phText(intro);
+}
+
+function PH_getBookAuthor(html, url) {
+    if (/\/(?:model|pornstar)\//i.test(url)) return "";
+    return phClassText(html, "usernameWrap") ||
+        phClassText(html, "performerNameInfo") ||
+        phClassText(html, "usernameLink");
+}
+
+function PH_getTocUrl(url) {
+    var u = PH_resolveUrl(url);
+    if (/\/channels\/[^\/?#]+$/i.test(u)) return u.replace(/\/$/, "") + "/videos";
+    if (/\/(?:model|pornstar)\/[^\/?#]+$/i.test(u)) return phGetModelVideosUrl(u);
+    return u;
+}
+
+function getBookInfo(book) {
+    var originalUrl = String(book && book.bookUrl || "");
+    var url = PH_resolveUrl(originalUrl);
+    if (!url) throw "Pornhub：作品地址为空";
+    var html = PH_requestHtml(url);
+    var isActor = /\/(?:model|pornstar)\//i.test(url);
+    var isChannel = /\/channels\//i.test(url);
+    var name = PH_profileOrChannelName(html, url) || String(book.name || "");
+    var cover = PH_getBookCover(html, url) || String(book.coverUrl || "");
+    var intro = PH_getBookIntro(html) || String(book.intro || "");
+    var author = PH_getBookAuthor(html, url) || String(book.author || "");
+    var kind = String(book.kind || (isActor ? "演员主页" : isChannel ? "频道主页" : "视频"));
+    var tocUrl = PH_getTocUrl(url);
+    if (!name) name = isActor ? "演员主页" : isChannel ? "频道主页" : "Pornhub 视频";
+    return {
+        name: name,
+        author: author,
+        coverUrl: cover,
+        intro: intro,
+        kind: kind,
+        tocUrl: tocUrl
+    };
+}
+
+function PH_hasNextPage(html, currentPage) {
+    var nextPage = (parseInt(currentPage, 10) || 1) + 1;
+    var escaped = String(nextPage);
+    var re = new RegExp("[?&]page=" + escaped + "(?:&|[\\\"'<>#]|$)", "i");
+    return re.test(String(html || "")) || /rel=[\\\"']next[\\\"']/i.test(String(html || ""));
+}
+
+function getChapters(book) {
+    var bookUrl = PH_resolveUrl(String(book && book.bookUrl || ""));
+    var tocUrl = PH_resolveUrl(String(book && book.tocUrl || bookUrl));
+    if (!tocUrl) throw "Pornhub：目录地址为空";
+
+    if (/view_video\.php\?viewkey=/i.test(bookUrl)) {
+        return [{
+            title: String(book.name || "在线播放"),
+            url: bookUrl
+        }];
+    }
+
+    tocUrl = PH_getTocUrl(tocUrl);
+    var chapters = [];
+    var seen = {};
+    var maxPages = 10;
+    var isActorOrChannel = /\/(?:model|pornstar)\/|\/channels\//i.test(tocUrl);
+
+    for (var pageNo = 1; pageNo <= (isActorOrChannel ? maxPages : 1); pageNo++) {
+        var pageUrl = PH_pageUrl(tocUrl, pageNo);
+        var html = PH_requestHtml(pageUrl);
+        var videos = phVideoItems(html);
+        var added = 0;
+
+        for (var i = 0; i < videos.length; i++) {
+            var item = videos[i];
+            var chapterUrl = PH_resolveUrl(item.url);
+            if (!chapterUrl || seen[chapterUrl]) continue;
+            seen[chapterUrl] = true;
+            chapters.push({
+                title: String(item.name || "视频 " + (chapters.length + 1)),
+                url: chapterUrl
+            });
+            added++;
+        }
+
+        java.log("[Pornhub纯JS目录] page=" + pageNo + " added=" + added);
+        if (!isActorOrChannel || !added || !PH_hasNextPage(html, pageNo)) break;
+        if (pageNo === maxPages) java.log("[Pornhub纯JS目录] 达到单次目录抓取上限 " + maxPages + " 页");
+    }
+
+    if (!chapters.length) throw "Pornhub：当前页面没有解析到视频目录";
+    return chapters;
+}
+
+function PH_findVideoValue(block, key) {
+    var token = '"' + key + '"';
+    var pos = block.indexOf(token);
+    if (pos < 0) {
+        token = "'" + key + "'";
+        pos = block.indexOf(token);
+    }
+    if (pos < 0) return "";
+    pos = block.indexOf(":", pos + token.length);
+    if (pos < 0) return "";
+    pos++;
+    while (pos < block.length && block.charAt(pos) <= " ") pos++;
+    var quote = block.charAt(pos);
+    if (quote !== '"' && quote !== "'") return "";
+    var start = pos + 1;
+    var end = start;
+    while (end < block.length) {
+        if (block.charAt(end) === quote && block.charAt(end - 1) !== "\\") break;
+        end++;
+    }
+    return end < block.length ? block.substring(start, end) : "";
+}
+
+function PH_findVideoNumber(block, key) {
+    var token = '"' + key + '"';
+    var pos = block.indexOf(token);
+    if (pos < 0) {
+        token = "'" + key + "'";
+        pos = block.indexOf(token);
+    }
+    if (pos < 0) return "";
+    pos = block.indexOf(":", pos + token.length);
+    if (pos < 0) return "";
+    var match = block.substring(pos + 1).match(/^\s*(-?\d+(?:\.\d+)?)/);
+    return match ? match[1] : "";
+}
+
+function PH_cleanVideoUrl(url) {
+    return String(url || "").split("\\/").join("/").split("&amp;").join("&").split("\\u0026").join("&");
+}
+
+function PH_videoQuality(video) {
+    var height = parseInt(video.height || "0", 10) || 0;
+    var quality = String(video.quality || "");
+    if (!height) {
+        var urlMatch = String(video.url || "").match(/(?:^|[/_])(\d{3,4})P(?:[_/.?]|$)/i);
+        if (urlMatch) height = parseInt(urlMatch[1], 10) || 0;
+    }
+    if (!height) {
+        var qualityMatch = quality.match(/(\d{3,4})\s*P?/i);
+        if (qualityMatch) height = parseInt(qualityMatch[1], 10) || 0;
+    }
+    if (height >= 2160) return "4K";
+    if (height >= 1000) return "1080P";
+    if (height >= 700) return "720P";
+    if (height >= 450) return "480P";
+    if (height >= 200) return "240P";
+    return "";
+}
+
+function PH_extractVideoDefinitions(html) {
+    var out = [];
+    var pos = Math.max(0, String(html || "").indexOf("mediaDefinitions"));
+    var count = 0;
+    while (pos < html.length && count < 100) {
+        var marker = html.indexOf("videoUrl", pos);
+        if (marker < 0) break;
+        var left = Math.max(0, marker - 500);
+        var right = Math.min(html.length, marker + 1000);
+        var block = html.substring(left, right);
+        var url = PH_cleanVideoUrl(PH_findVideoValue(block, "videoUrl"));
+        if (url) {
+            var format = String(PH_findVideoValue(block, "format") || "").toLowerCase();
+            var quality = PH_findVideoValue(block, "quality");
+            var height = PH_findVideoValue(block, "height") || PH_findVideoNumber(block, "height");
+            if (url.indexOf(".m3u8") >= 0) format = "hls";
+            if (url.indexOf(".mp4") >= 0) format = "mp4";
+            out.push({url:url,format:format,quality:quality,height:height});
+        }
+        pos = marker + 8;
+        count++;
+    }
+    return out;
+}
+
+function PH_qualityRank(label) {
+    if (label === "4K") return 2160;
+    if (label === "1080P") return 1080;
+    if (label === "720P") return 720;
+    if (label === "480P") return 480;
+    if (label === "240P") return 240;
+    return 0;
+}
+
+function PH_extractPlayback(html, pageUrl) {
+    var definitions = PH_extractVideoDefinitions(html);
+    var qualities = [];
+    java.log("[PH纯JS播放] mediaDefinitions候选数量：" + definitions.length);
+
+    for (var i = 0; i < definitions.length; i++) {
+        var item = definitions[i];
+        var label = PH_videoQuality(item);
+        var url = PH_cleanVideoUrl(item.url);
+        if (!label || !url || url.indexOf(".m3u8") < 0) continue;
+        url = PH_resolveUrl(url);
+        var exists = false;
+        for (var j = 0; j < qualities.length; j++) {
+            if (qualities[j].label === label) { exists = true; break; }
+        }
+        if (!exists) qualities.push({label:label,url:url});
+    }
+
+    qualities.sort(function(a,b){return PH_qualityRank(b.label)-PH_qualityRank(a.label);});
+    var sources = [];
+    var referer = PH_resolveUrl(pageUrl);
+    for (var k = 0; k < qualities.length; k++) {
+        sources.push({
+            label: qualities[k].label,
+            url: qualities[k].url,
+            headers: {
+                "Referer": referer,
+                "User-Agent": PH_UA
+            }
+        });
+    }
+    if (!sources.length) throw "Pornhub：没有提取到有效的 HLS 清晰度地址";
+    return "LEGADO_VIDEO_QUALITY_V1:" + JSON.stringify({sources:sources});
+}
+
+function getContent(chapter, book, nextChapterUrl) {
+    var pageUrl = PH_resolveUrl(String(chapter && chapter.url || book && book.bookUrl || ""));
+    if (!pageUrl) throw "Pornhub：播放页面地址为空";
+    var html = PH_requestHtml(pageUrl);
+    return PH_extractPlayback(html, pageUrl);
+}
+
+
 /* 原 Pornhub JSON jsLib：线路池、域名映射、验证识别及视频/演员/频道解析函数。 */
 
 /* =====================================================
