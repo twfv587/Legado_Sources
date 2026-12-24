@@ -1,3 +1,4 @@
+var ROOT_URL = "https://www.missav09.com";
 /**
  * MissAV 纯 JavaScript 单文件书源（统一人物能力测试稿）
  *
@@ -29,35 +30,35 @@ var config = {
     enabledExplore: true,
     exploreUrl: [
         { title: "─── 快捷入口 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "🔥 最近更新", url: baseUrl() + "/cn/new", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
-        { title: "✨ 新作上市", url: baseUrl() + "/cn/release", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
-        { title: "🔞 无码流出", url: baseUrl() + "/cn/uncensored-leak", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "🔥 最近更新", url: ROOT_URL + "/cn/new", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "✨ 新作上市", url: ROOT_URL + "/cn/release", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
+        { title: "🔞 无码流出", url: ROOT_URL + "/cn/uncensored-leak", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
         { title: "─── 热门排行榜 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "🔥 今日热门", url: baseUrl() + "/cn/today-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "📅 本周热门", url: baseUrl() + "/cn/weekly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🏆 本月热门", url: baseUrl() + "/cn/monthly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🔥 今日热门", url: ROOT_URL + "/cn/today-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "📅 本周热门", url: ROOT_URL + "/cn/weekly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🏆 本月热门", url: ROOT_URL + "/cn/monthly-hot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
         { title: "─── 素人作品 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "👤 素人(分类)", url: baseUrl() + "/cn/genres/%E7%B4%A0%E4%BA%BA", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🌸 SIRO", url: baseUrl() + "/cn/siro", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "✨ LUXU", url: baseUrl() + "/cn/luxu", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🎀 GANA", url: baseUrl() + "/cn/gana", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "👑 PREMIUM", url: baseUrl() + "/cn/maan", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🎓 S-CUTE", url: baseUrl() + "/cn/scute", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "💫 ARA", url: baseUrl() + "/cn/ara", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "👤 素人(分类)", url: ROOT_URL + "/cn/genres/%E7%B4%A0%E4%BA%BA", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🌸 SIRO", url: ROOT_URL + "/cn/siro", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "✨ LUXU", url: ROOT_URL + "/cn/luxu", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🎀 GANA", url: ROOT_URL + "/cn/gana", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "👑 PREMIUM", url: ROOT_URL + "/cn/maan", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🎓 S-CUTE", url: ROOT_URL + "/cn/scute", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "💫 ARA", url: ROOT_URL + "/cn/ara", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
         { title: "─── 无码与厂牌 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "🎬 FC2", url: baseUrl() + "/cn/fc2", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🎥 HEYZO", url: baseUrl() + "/cn/heyzo", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🗼 东京热", url: baseUrl() + "/cn/tokyohot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🛣️ 一本道", url: baseUrl() + "/cn/1pondo", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🌴 Caribbean", url: baseUrl() + "/cn/caribbeancom", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🌴 Caribpr", url: baseUrl() + "/cn/caribbeancompr", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "👩 10musume", url: baseUrl() + "/cn/10musume", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "👩 Pacopaco", url: baseUrl() + "/cn/pacopacomama", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🎈 Gachinco", url: baseUrl() + "/cn/gachinco", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "🔞 XXX-AV", url: baseUrl() + "/cn/xxxav", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "💔 人妻斩", url: baseUrl() + "/cn/marriedslash", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "💃 顽皮4610", url: baseUrl() + "/cn/naughty4610", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
-        { title: "💃 顽皮0930", url: baseUrl() + "/cn/naughty0930", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } }
+        { title: "🎬 FC2", url: ROOT_URL + "/cn/fc2", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🎥 HEYZO", url: ROOT_URL + "/cn/heyzo", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🗼 东京热", url: ROOT_URL + "/cn/tokyohot", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🛣️ 一本道", url: ROOT_URL + "/cn/1pondo", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🌴 Caribbean", url: ROOT_URL + "/cn/caribbeancom", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🌴 Caribpr", url: ROOT_URL + "/cn/caribbeancompr", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "👩 10musume", url: ROOT_URL + "/cn/10musume", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "👩 Pacopaco", url: ROOT_URL + "/cn/pacopacomama", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🎈 Gachinco", url: ROOT_URL + "/cn/gachinco", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "🔞 XXX-AV", url: ROOT_URL + "/cn/xxxav", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "💔 人妻斩", url: ROOT_URL + "/cn/marriedslash", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "💃 顽皮4610", url: ROOT_URL + "/cn/naughty4610", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } },
+        { title: "💃 顽皮0930", url: ROOT_URL + "/cn/naughty0930", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.33 } }
     ],
     lastUpdateTime: Date.now()
 };
@@ -67,7 +68,7 @@ var Jsoup = org.jsoup.Jsoup;
 /* ------------------------- 通用工具 ------------------------- */
 
 function baseUrl() {
-    return String(config.bookSourceUrl || "https://www.missav09.com/").replace(/\/+$/, "");
+    return String(config.bookSourceUrl || ROOT_URL + "/").replace(/\/+$/, "");
 }
 
 function absoluteUrl(value) {
@@ -192,6 +193,12 @@ function parseWorkList(html, sourcePageUrl) {
         }
         if (cover) cover = absoluteUrl(cover);
 
+        // 封面左下角分类与右下角时长是两个独立节点，分别提供给 App 绘制。
+        var badgeNode = thumbnail.selectFirst(".absolute.bottom-1.left-1");
+        var durationNode = thumbnail.selectFirst(".absolute.bottom-1.right-1");
+        var coverBadge = textOf(badgeNode);
+        var duration = textOf(durationNode);
+
         var code = path.split("/").pop().replace(/-?(chinese-subtitle|uncensored-leak)$/i, "");
         var kind = "";
         if (/chinese-subtitle/i.test(path)) kind = "中文字幕";
@@ -202,6 +209,8 @@ function parseWorkList(html, sourcePageUrl) {
             name: title,
             bookUrl: href,
             coverUrl: cover || "",
+            coverBadge: coverBadge || "",
+            duration: duration || "",
             author: "",
             kind: kind,
             type: 4,
