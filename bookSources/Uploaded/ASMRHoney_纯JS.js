@@ -441,6 +441,7 @@ function ahWorkFromClip(item) {
         author: item.creator ? String(item.creator) : "",
         bookUrl: ROOT_URL + "/clip/" + slug + "/",
         coverUrl: ahAbsolute(item.coverUrl || item.thumbnail || item.image || ""),
+        duration: duration && duration !== "0:00" ? duration : "",
         intro: intro.join("；"),
         kind: ahTranslateTags(item.tags),
         wordCount: item.playCount == null ? "" : String(item.playCount),
