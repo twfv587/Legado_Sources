@@ -452,7 +452,7 @@ function PH_getProfileAvatar(html) {
         var keys = ["data-src", "data-original", "data-lazy-src", "src"];
         for (var i = 0; i < keys.length; i++) {
             var value = phAttr(tag, keys[i]);
-            if (value && !/^data:image\\//i.test(value) &&
+            if (value && !/^data:image\//i.test(value) &&
                 !/^(?:javascript|about|blob):/i.test(value)) {
                 return phAbsUrl(value);
             }
@@ -460,14 +460,14 @@ function PH_getProfileAvatar(html) {
 
         var srcset = phAttr(tag, "srcset");
         if (srcset) {
-            var first = srcset.split(",")[0].trim().split(/\\s+/)[0];
-            if (first && !/^data:image\\//i.test(first)) return phAbsUrl(first);
+            var first = srcset.split(",")[0].trim().split(/\s+/)[0];
+            if (first && !/^data:image\//i.test(first)) return phAbsUrl(first);
         }
         return "";
     }
 
     // 人物主页头像有稳定标识，优先精确匹配，避免误取作品缩略图。
-    var imageTags = sourceHtml.match(/<img\\b[^>]*>/ig) || [];
+    var imageTags = sourceHtml.match(/<img\b[^>]*>/ig) || [];
     for (var i = 0; i < imageTags.length; i++) {
         if (String(phAttr(imageTags[i], "id")).toLowerCase() === "getavatar") {
             var exactAvatar = imageUrl(imageTags[i]);
@@ -478,7 +478,7 @@ function PH_getProfileAvatar(html) {
     // 兼容没有 getAvatar ID 的旧版页面结构。
     var avatarBlocks = phBlocks(sourceHtml, "div", "avatarWrapper");
     for (var j = 0; j < avatarBlocks.length; j++) {
-        var wrapperImages = avatarBlocks[j].match(/<img\\b[^>]*>/ig) || [];
+        var wrapperImages = avatarBlocks[j].match(/<img\b[^>]*>/ig) || [];
         for (var k = 0; k < wrapperImages.length; k++) {
             var wrapperAvatar = imageUrl(wrapperImages[k]);
             if (wrapperAvatar) return wrapperAvatar;
