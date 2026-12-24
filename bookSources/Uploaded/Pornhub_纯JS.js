@@ -53,14 +53,6 @@ var config = {
       }
     },
     {
-      "title": "👤 演员列表",
-      "url": "/pornstars",
-      "style": {
-        "layout_flexGrow": 1,
-        "layout_flexBasisPercent": 0.5
-      }
-    },
-    {
       "title": "📺 频道列表",
       "url": "/channels?o=rk",
       "style": {
@@ -369,19 +361,133 @@ function PH_categoryItems(html) {
 
 function PH_parseListing(html, url) {
     var u = String(url || "");
-    var path = u.replace(/[?#][\s\S]*$/, "");
+    var path = u.replace(/[?#][\\s\\S]*$/, "");
 
-    /* /categories 总览页：把侧边菜单热门分类解析成可点击的发现入口 */
-    if (/\/categories\/?$/i.test(path)) {
+    if (/\\/categories\\/?$/i.test(path)) {
         return PH_toBooks(PH_categoryItems(html), "分类");
     }
-    if (/\/pornstars(?:\/|\?|$)|\/(?:model|pornstar)\//i.test(u)) {
-        return PH_toBooks(phModelItems(html), "演员");
-    }
-    if (/\/channels(?:\/|\?|$)/i.test(u)) {
+    /* 演员目录由 legado.profile v1 的 getProfileList() 独立提供。 */
+    if (/\\/pornstars(?:\\/|\\?|$)|\\/(?:model|pornstar)\\//i.test(u)) return [];
+    if (/\\/channels(?:\\/|\\?|$)/i.test(u)) {
         return PH_toBooks(phChannelItems(html), "频道");
     }
     return PH_toBooks(phVideoItems(html), "视频");
+}
+
+/* ==========================================================
+ * Pornhub 人物能力（legado.profile v1）
+ * 演员是独立 Profile，不包装成 SearchBook。
+ * ========================================================== */
+function getProfileCapabilities() {
+    return {
+        protocol: "legado.profile",
+        version: 1,
+        capabilities: {
+            profileList: true,
+            profileDetail: true,
+            profileWorks: true,
+            profileWorkSorts: true,
+            profileWorkFilters: false
+        },
+        directories: [
+            {
+                id: "pornstars",
+                title: "演员列表",
+                url: "/pornstars",
+                itemType: "profile",
+                filters: []
+            }
+        ]
+    };
+}
+
+function PH_profileId(url) {
+    var u = String(url || "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+    var m = u.match(/\/(?:model|pornstar)\/([^\/]+)$/i);
+    return m ? decodeURIComponent(m[1]) : "";
+}
+
+function getProfileList(url, page, filters, cursor) {
+    var currentPage = Math.max(1, parseInt(page || 1, 10) || 1);
+    var base = PH_resolveUrl(url || "/pornstars");
+    var target = cursor ? PH_resolveUrl(cursor) : PH_pageUrl(base, currentPage);
+    var html = PH_requestHtml(target);
+    var raw = phModelItems(html);
+    var items = [];
+
+    for (var i = 0; i < raw.length; i++) {
+        var x = raw[i] || {};
+        if (!x.name || !x.url) continue;
+        items.push({
+            sourceProfileId: PH_profileId(x.url),
+            name: String(x.name),
+            profileUrl: PH_resolveUrl(x.url),
+            avatarUrl: phAbsUrl(x.cover || ""),
+            intro: String(x.intro || "")
+        });
+    }
+
+    var hasNext = items.length > 0 && PH_hasNextPage(html, currentPage);
+    return {
+        items: items,
+        page: currentPage,
+        nextPageUrl: hasNext ? PH_pageUrl(base, currentPage + 1) : null,
+        hasNext: hasNext
+    };
+}
+
+function getProfile(profile, profileUrl) {
+    var p = profile || {};
+    var url = PH_resolveUrl(profileUrl || p.profileUrl || "");
+    if (!url) throw "Pornhub：人物主页地址为空";
+    var html = PH_requestHtml(url);
+    var name = phModelName(html) || String(p.name || "");
+    var avatar = phGetMeta(html, "og:image") || phGetMeta(html, "twitter:image") || phImage(html);
+    var intro = phGetMeta(html, "og:description") ||
+        phGetMeta(html, "description") ||
+        phClassText(html, "performerDescription") ||
+        phClassText(html, "description");
+    var countText = phClassText(html, "performerVideosViewsCount") ||
+        phClassText(html, "videosNumber");
+    var countMatch = String(countText || "").replace(/,/g, "").match(/\d+/);
+    return {
+        sourceProfileId: PH_profileId(url) || p.sourceProfileId || "",
+        name: phText(name),
+        profileUrl: url,
+        avatarUrl: phAbsUrl(avatar || p.avatarUrl || ""),
+        intro: phText(intro || p.intro || ""),
+        workCount: countMatch ? parseInt(countMatch[0], 10) : null,
+        extraInfo: {}
+    };
+}
+
+function getProfileWorkSorts(profile, profileUrl) {
+    return [
+        {key: "mr", label: "最新", default: true},
+        {key: "mv", label: "最多观看"},
+        {key: "tr", label: "最高评分"},
+        {key: "lg", label: "最长"}
+    ];
+}
+
+function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
+    var currentPage = Math.max(1, parseInt(page || 1, 10) || 1);
+    var base = phGetModelVideosUrl(profileUrl || (profile && profile.profileUrl) || "");
+    if (!base) throw "Pornhub：无法确定人物作品地址";
+    var target = cursor ? PH_resolveUrl(cursor) : PH_pageUrl(base, currentPage);
+    if (sortKey) {
+        target = target.replace(/([?&])o=[^&#]*/i, "$1").replace(/[?&]$/, "");
+        target += (target.indexOf("?") >= 0 ? "&" : "?") + "o=" + encodeURIComponent(String(sortKey));
+    }
+    var html = PH_requestHtml(target);
+    var items = PH_toBooks(phVideoItems(html), "视频");
+    var hasNext = items.length > 0 && PH_hasNextPage(html, currentPage);
+    return {
+        items: items,
+        page: currentPage,
+        nextPageUrl: hasNext ? PH_pageUrl(base, currentPage + 1) : null,
+        hasNext: hasNext
+    };
 }
 
 function getSearchSorts(key) {
@@ -399,9 +505,8 @@ function getSearchFilters(key) { return []; }
 function search(key, page, sortKey, filters) {
     var url = PH_searchUrl(key, page, sortKey);
     var html = PH_requestHtml(url);
-    var items = phModelItems(html);
-    if (!items.length) items = phVideoItems(html);
-    return PH_toBooks(items, items.length && items[0].stats ? "演员" : "视频");
+    /* 搜索结果只解析视频作品；演员实体由人物目录接口提供。 */
+    return PH_toBooks(phVideoItems(html), "视频");
 }
 
 function getExploreSorts(url) {
@@ -505,6 +610,28 @@ function PH_getBookIntro(html) {
     return phText(intro);
 }
 
+function PH_extractProfileLinks(html) {
+    var sourceHtml = String(html || "");
+    var re = /<a\b[^>]*href=["']([^"']*(?:\/model\/|\/pornstar\/)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/ig;
+    var names = [];
+    var variables = {};
+    var seen = {};
+    var m;
+    while ((m = re.exec(sourceHtml)) !== null) {
+        var href = phAbsUrl(phDecode(m[1]));
+        var name = phText(m[2]);
+        if (!name) {
+            var tag = m[0].substring(0, m[0].indexOf(">") + 1);
+            name = phText(phAttr(tag, "title"));
+        }
+        if (!href || !name || seen[href]) continue;
+        seen[href] = true;
+        names.push(name);
+        variables["profileUrl:" + name] = href;
+    }
+    return {names: names, variables: variables};
+}
+
 function PH_getBookAuthor(html, url) {
     if (/\/(?:model|pornstar)\//i.test(url)) return "";
     return phClassText(html, "usernameWrap") ||
@@ -529,7 +656,10 @@ function getBookInfo(book) {
     var name = PH_profileOrChannelName(html, url) || String(book.name || "");
     var cover = PH_getBookCover(html, url) || String(book.coverUrl || "");
     var intro = PH_getBookIntro(html) || String(book.intro || "");
-    var author = PH_getBookAuthor(html, url) || String(book.author || "");
+    var profileLinks = isActor ? {names: [], variables: {}} : PH_extractProfileLinks(html);
+    var author = profileLinks.names.length
+        ? profileLinks.names.join(", ")
+        : (PH_getBookAuthor(html, url) || String(book.author || ""));
     var kind = String(book.kind || (isActor ? "演员主页" : isChannel ? "频道主页" : "视频"));
     var tocUrl = PH_getTocUrl(url);
     if (!name) name = isActor ? "演员主页" : isChannel ? "频道主页" : "Pornhub 视频";
@@ -539,6 +669,7 @@ function getBookInfo(book) {
         coverUrl: cover,
         intro: intro,
         kind: kind,
+        variable: profileLinks.variables,
         tocUrl: tocUrl
     };
 }
