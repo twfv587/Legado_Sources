@@ -707,7 +707,7 @@ function getProfileList(url, page, filters, cursor) {
             if (profile) all.push(profile);
         }
         if (!all.length) {
-            var links = html.match(/<a\b[^>]*href=["'][^"']*\\/creator\\/[^"']+["'][^>]*>[\s\S]*?<\\/a>/gi) || [];
+            var links = html.match(/<a\b[^>]*href=["'][^"']*\/creator\/[^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || [];
             for (var j = 0; j < links.length; j++) {
                 var href = ahAttr(links[j], "href");
                 var slug = ahProfileSlug(href);
