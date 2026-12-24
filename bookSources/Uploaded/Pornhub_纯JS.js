@@ -657,51 +657,73 @@ function PH_extractProfileLinks(html) {
         }
     }
 
-    /* 作者区域有头像链接和用户名链接；只取 usernameWrapper 中有文字的链接。 */
-    var userBlocks = phBlocks(sourceHtml, "div", "fromRow");
-    for (var u = 0; u < userBlocks.length; u++) {
-        var block = userBlocks[u];
-        var usernameBlock = phClassHtml(block, "usernameWrapper");
-        var userLink = null;
+    /*
+     * 作者区实际结构：
+     * div.userContainer > div.fromRow > span.usernameWrapper > a
+     * 不使用 phBlocks/phClassHtml，避免嵌套容器截取失败。
+     */
+    var usernameRe = /<span\b(?=[^>]*\bclass\s*=\s*["'][^"']*\busernameWrapper\b[^"']*["'])[^>]*>([\s\S]*?)<\/span>/ig;
+    var usernameBlockMatch;
+    var usernameBlockCount = 0;
+
+    while ((usernameBlockMatch = usernameRe.exec(sourceHtml)) !== null) {
+        usernameBlockCount++;
         var usernameLinks = /<a\b[^>]*href=["']([^"']*(?:\/model\/|\/pornstar\/)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/ig;
         var usernameMatch;
 
-        while (usernameBlock && (usernameMatch = usernameLinks.exec(usernameBlock)) !== null) {
-            var candidateName = phText(usernameMatch[2]);
-            if (candidateName) {
-                userLink = {href:usernameMatch[1], name:candidateName};
+        while ((usernameMatch = usernameLinks.exec(usernameBlockMatch[1])) !== null) {
+            var uploaderText = phText(usernameMatch[2]);
+            if (uploaderText) {
+                addProfile(usernameMatch[1], uploaderText, "uploader");
                 break;
             }
         }
+        if (uploaderName) break;
+    }
 
-        /* 兼容作者区 DOM 变化，但仍排除没有可见文字的头像链接。 */
-        if (!userLink) {
+    /* 兼容站点变体：usernameWrapper 不存在时，限定在 fromRow 内找有文字的人物链接。 */
+    if (!uploaderName) {
+        var fromRowRe = /<div\b(?=[^>]*\bclass\s*=\s*["'][^"']*\bfromRow\b[^"']*["'])[^>]*>([\s\S]*?)<\/div>/ig;
+        var fromRowMatch;
+        while ((fromRowMatch = fromRowRe.exec(sourceHtml)) !== null) {
             var fallbackLinks = /<a\b[^>]*href=["']([^"']*(?:\/model\/|\/pornstar\/)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/ig;
             var fallbackMatch;
-            while ((fallbackMatch = fallbackLinks.exec(block)) !== null) {
+            while ((fallbackMatch = fallbackLinks.exec(fromRowMatch[1])) !== null) {
                 var fallbackName = phText(fallbackMatch[2]);
                 if (fallbackName) {
-                    userLink = {href:fallbackMatch[1], name:fallbackName};
+                    addProfile(fallbackMatch[1], fallbackName, "uploader");
                     break;
                 }
             }
+            if (uploaderName) break;
         }
-        if (userLink) addProfile(userLink.href, userLink.name, "uploader");
     }
 
-    /* 演员区单独去重；上传者同时是演员时也必须保留在演员名单中。 */
-    var actorBlocks = phBlocks(sourceHtml, "div", "pornstarsWrapper");
-    for (var a = 0; a < actorBlocks.length; a++) {
+    /*
+     * 演员链接直接从带 pornstarsWrapper class 的容器后续 HTML 中提取。
+     * 使用 class 标记定位起点，再按链接逐个扫描，不依赖 div 嵌套计数。
+     */
+    var actorContainerRe = /<div\b(?=[^>]*\bclass\s*=\s*["'][^"']*\bpornstarsWrapper\b[^"']*["'])[^>]*>/ig;
+    var actorContainerMatch;
+    while ((actorContainerMatch = actorContainerRe.exec(sourceHtml)) !== null) {
+        var actorStart = actorContainerMatch.index;
+        var actorTail = sourceHtml.substring(actorStart);
         var actorLinks = /<a\b[^>]*href=["']([^"']*(?:\/model\/|\/pornstar\/)[^"']*)["'][^>]*>([\s\S]*?)<\/a>/ig;
         var actorMatch;
-        while ((actorMatch = actorLinks.exec(actorBlocks[a])) !== null) {
+        var actorCountBefore = actorNames.length;
+
+        while ((actorMatch = actorLinks.exec(actorTail)) !== null) {
             var actorName = phText(actorMatch[2]);
             if (!actorName) {
                 var actorTag = actorMatch[0].substring(0, actorMatch[0].indexOf(">") + 1);
                 actorName = phText(phAttr(actorTag, "title"));
             }
-            addProfile(actorMatch[1], actorName, "actor");
+            if (actorName) addProfile(actorMatch[1], actorName, "actor");
+
+            /* 防止扫描到演员容器之后的其它页面链接。 */
+            if (actorMatch.index > 30000) break;
         }
+        if (actorNames.length > actorCountBefore) break;
     }
 
     if (!variables.profileUrl && actorNames.length) {
@@ -709,7 +731,8 @@ function PH_extractProfileLinks(html) {
     }
 
     try {
-        java.log("[Pornhub人物解析] uploader=" + (uploaderName || "无") +
+        java.log("[Pornhub人物解析] usernameWrapper=" + usernameBlockCount +
+            " uploader=" + (uploaderName || "无") +
             " actors=" + actorNames.length + " actorNames=" + actorNames.join(", "));
     } catch (ignored) {}
 
