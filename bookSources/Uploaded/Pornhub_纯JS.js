@@ -1,7 +1,7 @@
 /**
  * Pornhub 纯 JavaScript 单文件书源
- * 第一、二阶段：动态线路、搜索、发现、详情、目录及多清晰度播放已迁移。
- * 演员/频道目录单次最多聚合 10 页；搜索收藏和完整发现页交互仍待后续迁移。
+ * 第一、二阶段：动态线路、搜索、发现、详情、目录及多清晰度播放已迁移；新增侧边菜单热门分类解析。
+ * 演员/频道目录单次最多聚合 10 页；热门分类从 /categories 页面侧边菜单解析；搜索收藏和完整发现页交互仍待后续迁移。
  * 原 Pornhub.json 保留不动；本文件初始禁用，避免误替换正式源。
  */
 var config = {
@@ -325,12 +325,60 @@ function PH_toBooks(items, kind) {
     return out;
 }
 
+/* ==========================================================
+ * Pornhub 侧边菜单热门分类解析
+ * 通过已实装的 explore(url,page) 返回分类入口，不依赖
+ * 尚未实装的 getExploreCategories()。
+ * ========================================================== */
+function PH_categoryItems(html) {
+    var menu = phClassHtml(String(html || ""), "categoriesMenu");
+    if (!menu) return [];
+
+    var out = [];
+    var seen = {};
+    var re = /<a\\b[^>]*>([\\s\\S]*?)<\\/a>/ig;
+    var m;
+
+    while ((m = re.exec(menu)) !== null) {
+        var tag = m[0].substring(0, m[0].indexOf(">") + 1);
+        var cls = phAttr(tag, "class");
+        var href = phAttr(tag, "href");
+        var name = phText(m[1]);
+
+        if (!href || !name) continue;
+        if (!/(^|\\s)js-menuAnalytics(\\s|$)/i.test(cls)) continue;
+        if (/categoryDefault|catLink/i.test(cls)) continue;
+
+        /* 仅收录分类/专题入口，排除“所有分类”总入口 */
+        if (!/^\\/(?:video\\?c=|categories\\/|popularwithwomen(?:[/?#]|$))/i.test(href)) continue;
+
+        var url = phAbsUrl(href);
+        if (!url || seen[url]) continue;
+        seen[url] = true;
+
+        out.push({
+            name: name,
+            url: url,
+            cover: "",
+            intro: "Pornhub 热门分类"
+        });
+    }
+
+    return out;
+}
+
 function PH_parseListing(html, url) {
     var u = String(url || "");
-    if (/\/pornstars(?:\/|\?|$)|\/(?:model|pornstar)\//i.test(u)) {
+    var path = u.replace(/[?#][\\s\\S]*$/, "");
+
+    /* /categories 总览页：把侧边菜单热门分类解析成可点击的发现入口 */
+    if (/\\/categories\\/?$/i.test(path)) {
+        return PH_toBooks(PH_categoryItems(html), "分类");
+    }
+    if (/\\/pornstars(?:\\/|\\?|$)|\\/(?:model|pornstar)\\//i.test(u)) {
         return PH_toBooks(phModelItems(html), "演员");
     }
-    if (/\/channels(?:\/|\?|$)/i.test(u)) {
+    if (/\\/channels(?:\\/|\\?|$)/i.test(u)) {
         return PH_toBooks(phChannelItems(html), "频道");
     }
     return PH_toBooks(phVideoItems(html), "视频");
