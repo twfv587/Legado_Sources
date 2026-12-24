@@ -630,16 +630,24 @@ function PH_getBookIntro(html) {
 function PH_extractProfileLinks(html) {
     var sourceHtml = String(html || "");
     var names = [];
+    var actorNames = [];
+    var uploaderName = "";
     var variables = {};
     var seen = {};
 
-    function addProfile(href, name) {
+    function addProfile(href, name, role) {
         href = phAbsUrl(phDecode(href || ""));
         name = phText(name || "");
         if (!href || !name || seen[href]) return;
         seen[href] = true;
         names.push(name);
         variables["profileUrl:" + name] = href;
+        if (role === "uploader" && !uploaderName) {
+            uploaderName = name;
+            variables.profileUrl = href;
+        } else if (role === "actor") {
+            actorNames.push(name);
+        }
     }
 
     /* 上传者：watchPageUpdated.userContainer */
@@ -653,7 +661,7 @@ function PH_extractProfileLinks(html) {
         /* usernameWrapper 可能包含认证徽章，优先取其中第一个人物链接文本 */
         var nameLink = /<a\b[^>]*href=["'][^"']*(?:\/model\/|\/pornstar\/)[^"']*["'][^>]*>([\s\S]*?)<\/a>/i.exec(block);
         if (nameLink) userName = phText(nameLink[1]);
-        addProfile(userLink[1], userName);
+        addProfile(userLink[1], userName, "uploader");
     }
 
     /* 演员：watchPageUpdated.pornstarsWrapper */
@@ -665,13 +673,22 @@ function PH_extractProfileLinks(html) {
             var tag = m[0].substring(0, m[0].indexOf(">") + 1);
             var name = phText(m[2]);
             if (!name) name = phText(phAttr(tag, "title"));
-            addProfile(m[1], name);
+            addProfile(m[1], name, "actor");
         }
     }
 
-    return {names: names, variables: variables};
-}
+    /* 没有上传者时，默认人物主页指向第一位演员。 */
+    if (!variables.profileUrl && actorNames.length) {
+        variables.profileUrl = variables["profileUrl:" + actorNames[0]] || "";
+    }
 
+    return {
+        uploaderName: uploaderName,
+        actorNames: actorNames,
+        names: names,
+        variables: variables
+    };
+}
 function PH_getBookAuthor(html, url) {
     if (/\/(?:model|pornstar)\//i.test(url)) return "";
     var links = PH_extractProfileLinks(html);
@@ -698,11 +715,17 @@ function getBookInfo(book) {
     var name = PH_profileOrChannelName(html, url) || String(book.name || "");
     var cover = PH_getBookCover(html, url) || String(book.coverUrl || "");
     var intro = PH_getBookIntro(html) || String(book.intro || "");
-    var profileLinks = isActor ? {names: [], variables: {}} : PH_extractProfileLinks(html);
-    var author = profileLinks.names.length
-        ? profileLinks.names.join(", ")
-        : (PH_getBookAuthor(html, url) || String(book.author || ""));
-    var kind = String(book.kind || (isActor ? "演员主页" : isChannel ? "频道主页" : "视频"));
+    var profileLinks = isActor
+        ? {uploaderName: "", actorNames: [], names: [], variables: {}}
+        : PH_extractProfileLinks(html);
+    /* 与 MissAV 测试源保持字段分工：author 只放上传者，演员名单独放入 kind。 */
+    var author = profileLinks.uploaderName ||
+        (PH_getBookAuthor(html, url) || String(book.author || ""));
+    var existingKind = String(book.kind || (isActor ? "演员主页" : isChannel ? "频道主页" : "视频")).trim();
+    var actorKind = profileLinks.actorNames.length
+        ? "演员: " + profileLinks.actorNames.join(", ")
+        : "";
+    var kind = [actorKind, existingKind].filter(function(value) { return !!value; }).join(" | ");
     var tocUrl = PH_getTocUrl(url);
     if (!name) name = isActor ? "演员主页" : isChannel ? "频道主页" : "Pornhub 视频";
     return {
