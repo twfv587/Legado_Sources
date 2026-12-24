@@ -2300,79 +2300,97 @@ function filterItem(key, label, values) {
     };
 }
 
+function prefixedValues(prefix, values) {
+    var result = [];
+    for (var i = 0; i < values.length; i++) {
+        result.push(prefix + " · " + values[i]);
+    }
+    return result;
+}
+
+/*
+ * 当前 JS 发现筛选协议只传递 filters 对象，没有 JSON 规则中的 action 回调。
+ * 因此将原来互斥的多组下拉项合并成一个下拉项，并给作者/片商选项加组名前缀，
+ * 避免旧选择残留时出现多个条件互相覆盖。
+ */
 function getExploreFilters(url) {
     if (hasExplorePath(url, "AV大全")) {
         return [
-            filterItem("AV标签", "AV标签", ["中文字幕", "日本有码", "无码破解", "日本无码"])
+            filterItem("filter", "AV标签", ["中文字幕", "日本有码", "无码破解", "日本无码"])
         ];
     }
 
     if (hasExplorePath(url, "探花")) {
         return [
-            filterItem("新晋探花作者", "新晋探花作者", names),
-            filterItem("古早探花作者", "古早探花作者", oldNames)
+            filterItem("filter", "探花作者", prefixedValues("新晋探花", names).concat(
+                prefixedValues("古早探花", oldNames)
+            ))
         ];
     }
 
     if (hasExplorePath(url, "国内片商")) {
         return [
-            filterItem("片商", "片商", companyNames),
-            filterItem("糖心Vlog作者", "糖心Vlog作者", tangxinAuthors),
-            filterItem("其他作者", "其他作者", otherAuthors)
+            filterItem("filter", "片商 / 作者", prefixedValues("片商", companyNames).concat(
+                prefixedValues("糖心Vlog作者", tangxinAuthors),
+                prefixedValues("其他作者", otherAuthors)
+            ))
         ];
     }
 
     if (hasExplorePath(url, "自拍流出")) {
         return [
-            filterItem("自拍流出分类", "自拍流出分类", selfieNames),
-            filterItem("自拍流出作者", "自拍流出作者", selfieAuthors),
-            filterItem("约炮大神", "约炮大神", expertNames)
+            filterItem("filter", "分类 / 作者", prefixedValues("自拍流出分类", selfieNames).concat(
+                prefixedValues("自拍流出作者", selfieAuthors),
+                prefixedValues("约炮大神", expertNames)
+            ))
         ];
     }
 
     if (hasExplorePath(url, "网红直播")) {
         return [
-            filterItem("主播 / 网红", "主播 / 网红", influencerNames)
+            filterItem("filter", "主播 / 网红", influencerNames)
         ];
     }
 
     if (hasExplorePath(url, "OnlyFans")) {
         return [
-            filterItem("OF博主", "OF博主", ofAuthors)
+            filterItem("filter", "OF博主", ofAuthors)
         ];
     }
 
     return [];
 }
 
-function selectedFilterValue(filters, keys, allowedValues) {
+function selectedFilterValue(filters, allowedValues) {
     filters = filters || {};
-    for (var i = 0; i < keys.length; i++) {
-        var value = String(filters[keys[i]] || "").trim();
-        if (!value || value === "全部") continue;
-        if (allowedValues.indexOf(value) >= 0) return value;
-    }
-    return "";
+    var selected = String(filters.filter || "").trim();
+    if (!selected || selected === "全部") return "";
+
+    var value = selected;
+    var separator = selected.indexOf(" · ");
+    if (separator >= 0) value = selected.substring(separator + 3).trim();
+
+    return allowedValues.indexOf(value) >= 0 ? value : "";
 }
 
 function getExploreFilterSelection(url, filters) {
     if (hasExplorePath(url, "AV大全")) {
-        return selectedFilterValue(filters, ["AV标签"], ["中文字幕", "日本有码", "无码破解", "日本无码"]);
+        return selectedFilterValue(filters, ["中文字幕", "日本有码", "无码破解", "日本无码"]);
     }
     if (hasExplorePath(url, "探花")) {
-        return selectedFilterValue(filters, ["新晋探花作者", "古早探花作者"], names.concat(oldNames));
+        return selectedFilterValue(filters, names.concat(oldNames));
     }
     if (hasExplorePath(url, "国内片商")) {
-        return selectedFilterValue(filters, ["片商", "糖心Vlog作者", "其他作者"], companyNames.concat(tangxinAuthors, otherAuthors));
+        return selectedFilterValue(filters, companyNames.concat(tangxinAuthors, otherAuthors));
     }
     if (hasExplorePath(url, "自拍流出")) {
-        return selectedFilterValue(filters, ["自拍流出分类", "自拍流出作者", "约炮大神"], selfieNames.concat(selfieAuthors, expertNames));
+        return selectedFilterValue(filters, selfieNames.concat(selfieAuthors, expertNames));
     }
     if (hasExplorePath(url, "网红直播")) {
-        return selectedFilterValue(filters, ["主播 / 网红"], influencerNames);
+        return selectedFilterValue(filters, influencerNames);
     }
     if (hasExplorePath(url, "OnlyFans")) {
-        return selectedFilterValue(filters, ["OF博主"], ofAuthors);
+        return selectedFilterValue(filters, ofAuthors);
     }
     return "";
 }
