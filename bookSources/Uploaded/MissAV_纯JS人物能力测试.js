@@ -191,9 +191,81 @@ function parseWorkList(html, sourcePageUrl) {
     } catch (ignored) {}
     return items;
 }
-function search(key, page) {
+/**
+ * 站内搜索原生排序选项。排序 key 对应 MissAV 搜索页的 sort 参数。
+ */
+function getSearchSorts(key) {
+    return [
+        { key: "released_at", label: "发行日期", default: true },
+        { key: "published_at", label: "最近更新" },
+        { key: "saved", label: "收藏数" },
+        { key: "today_views", label: "今日浏览数" },
+        { key: "weekly_views", label: "本週浏览数" },
+        { key: "monthly_views", label: "本月浏览数" },
+        { key: "views", label: "总浏览数" }
+    ];
+}
+
+/**
+ * 站内搜索原生筛选项。展示名称由 App 显示，真实 filters 参数由 search() 映射。
+ */
+function getSearchFilters(key) {
+    return [
+        {
+            key: "filters",
+            label: "作品类型",
+            type: "select",
+            values: ["所有", "单人作品", "日本AV", "亚洲 AV", "无码流出", "无码影片", "中文字幕"]
+        }
+    ];
+}
+
+function selectedSearchFilter(filters) {
+    filters = filters || {};
+    var value = String(filters.filters || "").trim();
+    var mapping = {
+        "所有": "",
+        "单人作品": "individual",
+        "日本AV": "jav",
+        "亚洲 AV": "asiaav",
+        "无码流出": "uncensored-leak",
+        "无码影片": "uncensored",
+        "中文字幕": "chinese-subtitle",
+        "individual": "individual",
+        "jav": "jav",
+        "asiaav": "asiaav",
+        "uncensored-leak": "uncensored-leak",
+        "uncensored": "uncensored",
+        "chinese-subtitle": "chinese-subtitle"
+    };
+    return Object.prototype.hasOwnProperty.call(mapping, value) ? mapping[value] : "";
+}
+
+/**
+ * 搜索作品。
+ * 未选择排序/筛选时兼容旧 search(key, page)；有条件时由网站服务端执行。
+ */
+function search(key, page, sortKey, filters) {
     var url = baseUrl() + "/cn/search/" + encodeURIComponent(String(key || "").trim());
-    return parseWorkList(requestHtml(pageUrl(url, page || 1)), url);
+    var allowedSorts = {
+        released_at: true,
+        published_at: true,
+        saved: true,
+        today_views: true,
+        weekly_views: true,
+        monthly_views: true,
+        views: true
+    };
+    var selectedSort = allowedSorts[String(sortKey || "")] ? String(sortKey) : "";
+    var selectedFilter = selectedSearchFilter(filters);
+    url = setProfileQueryParam(url, "sort", selectedSort);
+    url = setProfileQueryParam(url, "filters", selectedFilter);
+    var target = pageUrl(url, page || 1);
+    try {
+        java.log("[MissAV站内搜索] sort=" + (selectedSort || "网站默认") +
+            " filters=" + (selectedFilter || "所有") + " url=" + target);
+    } catch (ignored) {}
+    return parseWorkList(requestHtml(target), target);
 }
 
 /**
