@@ -2492,12 +2492,10 @@ function getBookInfo(book) {
         }
     }
 
-    var kindValues = [];
-    if (actorNames.length) kindValues.push("演员:" + actorNames.join(", "));
-    for (var k = 0; k < tagNames.length; k++) addUnique(kindValues, tagNames[k]);
-
     var author = authorNames.join(", ") || String(book.author || "");
-    var kind = kindValues.join(", ") || String(book.kind || "");
+    var kind = actorNames.length ? "演员:" + actorNames.join(", ") : "";
+    if (tagNames.length) kind += (kind ? " | " : "") + tagNames.join(", ");
+    if (!kind) kind = String(book.kind || "");
 
     try {
         java.log("[CableAV详情] 作者=" + author +
