@@ -686,7 +686,7 @@ function ahProfilesFromStreamers(raw) {
     return result;
 }
 function getProfileList(url, page, filters, cursor) {
-    var currentPage = Math.max(1, Number(page) || 1);
+    var currentPage = Math.max(1, Number(cursor && /^\d+$/.test(String(cursor)) ? cursor : page) || 1);
     var pageSize = 30;
     var all = [];
     var raw = "";
@@ -699,7 +699,7 @@ function getProfileList(url, page, filters, cursor) {
     }
     /* API 暂不可用时，再从作者目录 HTML 中宽松提取 /creator/ 链接。 */
     if (!all.length) {
-        var target = cursor ? ahAbsolute(cursor) : ahPageUrl(url || (ROOT_URL + "/creators/"), currentPage);
+        var target = cursor && !/^\d+$/.test(String(cursor)) ? ahAbsolute(cursor) : ahPageUrl(url || (ROOT_URL + "/creators/"), currentPage);
         var html = ahRequest(target);
         var parsed = ahParseJsonItems(ahHtmlList(html, target));
         for (var i = 0; i < parsed.length; i++) {
@@ -707,19 +707,19 @@ function getProfileList(url, page, filters, cursor) {
             if (profile) all.push(profile);
         }
         if (!all.length) {
-            var links = html.match(/<a\\b[^>]*href=["'][^"']*\\/creator\\/[^"']+["'][^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+            var links = html.match(/<a\b[^>]*href=["'][^"']*\\/creator\\/[^"']+["'][^>]*>[\s\S]*?<\\/a>/gi) || [];
             for (var j = 0; j < links.length; j++) {
                 var href = ahAttr(links[j], "href");
                 var slug = ahProfileSlug(href);
                 if (!slug) continue;
                 var title = ahAttr(links[j], "title") || ahAttr(links[j], "aria-label");
                 if (!title) {
-                    var image = links[j].match(/<img\\b[^>]*>/i);
+                    var image = links[j].match(/<img\b[^>]*>/i);
                     title = image ? ahAttr(image[0], "alt") : "";
                 }
                 if (!title) title = slug;
                 var imageUrl = "";
-                var imageTag = links[j].match(/<img\\b[^>]*>/i);
+                var imageTag = links[j].match(/<img\b[^>]*>/i);
                 if (imageTag) imageUrl = ahAttr(imageTag[0], "src") || ahAttr(imageTag[0], "data-src");
                 all.push({sourceProfileId:slug,name:ahText(title),profileUrl:ahAbsolute(href),
                     avatarUrl:ahAbsolute(imageUrl),intro:"",extraInfo:{}});
