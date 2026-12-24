@@ -1,22 +1,22 @@
 /**
  * ASMRHoney 纯 JavaScript 单文件书源
- *
- * 从传统 JSON 书源转换，保留原站 JSON API、作者字典与兜底映射。
- * 支持：搜索、发现、标签多选/AND-OR、区域、排序、作者目录/资料/作品、
- * 视频作品详情、视频播放及作者主页音频轨道。
- *
- * 人物能力只声明网站页面确实支持的目录、资料和作品列表；
- * 不虚构人物排序或人物筛选能力。
+ * 保留原 JSON 的作者字典、区域映射、搜索/发现 API、筛选排序及视频/音频播放。
  */
-
 var ROOT_URL = "https://asmrhoney.com";
-
+var TAG_MAP = {
+    "助眠向":"sfw","18+":"nsfw","芦荟胶":"aloevera","呼吸":"breathing","陪伴":"comfort",
+    "掏耳":"ear_cleaning","舔耳":"ear_licking","吃耳朵":"eareating","吃播":"eating","足":"feet",
+    "专注":"focus","心跳":"heart","亲吻":"kiss","接吻":"kissing","口腔音":"mouth_sounds",
+    "丝袜":"pantyhose","角色扮演":"roleplay","摩擦":"scratching","情趣":"sexy","助眠":"sleep_aid",
+    "软声":"soft_spoken","轻敲":"tapping","舌头":"tongue","弹舌":"tonguevibrating","触发音":"trigger_sounds",
+    "视觉触发":"vision","视觉刺激":"visual_triggers","vtuber":"vtuber","水声":"water","湿润":"wet","耳语":"whisper"
+};
 var config = {
     bookSourceUrl: ROOT_URL + "/",
     bookSourceName: "ASMRHoney（纯JS）",
     bookSourceType: 4,
     bookSourceGroup: "视频/纯JS",
-    bookSourceComment: "ASMRHoney 传统 JSON 源的纯 JavaScript 版本。保留搜索、发现筛选排序、作者目录、视频与音频播放。",
+    bookSourceComment: "ASMRHoney 原 JSON 书源的纯 JavaScript 版本，保留搜索、发现筛选排序、作者目录、视频与音频播放。",
     header: JSON.stringify({
         "User-Agent": "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36",
         "Referer": ROOT_URL + "/"
@@ -35,10 +35,9 @@ var config = {
     ],
     lastUpdateTime: Date.now()
 };
-
 var Jsoup = org.jsoup.Jsoup;
 
-/* 原 JSON 的公共解析库及完整作者/区域兜底字典。 */
+/* 原 JSON jsLib：完整保留作者/区域兜底字典、播放量、标签和 API 解析逻辑。 */
 function ahJson(s){try{return typeof s==='string'?JSON.parse(s):s;}catch(e){return{};}}
 function ahField(s,k){try{var c=typeof s==='string'?JSON.parse(s):s;return c&&c[k]!=null?c[k]:'';}catch(e){return'';}}
 function ahText(s){return String(s||'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&quot;/gi,String.fromCharCode(34)).replace(/&#39;|&apos;/gi,String.fromCharCode(39)).replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/\s+/g,' ').trim();}
@@ -291,61 +290,42 @@ function ahSearchAll(resultHtml, url) {
 function ahHtmlList(s,url){var html=String(s||'');var u=String(url||'');var isCreatorIndex=/\/creators\/?(?:[?#]|$)/i.test(u);var isCreatorDetail=/\/creator\/[^/?#]+\/?(?:[?#]|$)/i.test(u);var out=[];var re=/<a\b([^>]*)>([\s\S]*?)<\/a>/gi;var m;while((m=re.exec(html))!==null){var attrs=m[1]||'';var body=m[2]||'';var cm=attrs.match(/\bclass\s*=\s*["']([^"']*)["']/i);var hm=attrs.match(/\bhref\s*=\s*["']([^"']+)["']/i);if(!hm)continue;var cls=cm?cm[1]:'';var href=hm[1];var isCreator=/\bcreator-card\b/.test(cls)&&/\/creator\//i.test(href);var isClip=/\bclip-card\b/.test(cls)&&/\/clip\//i.test(href);if(isCreatorIndex&&!isCreator)continue;if(isCreatorDetail&&!isClip)continue;if(!isCreatorIndex&&!isCreatorDetail&&!isClip)continue;var h3=body.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i);var title=ahText(h3?h3[1]:'');if(!title){var altTitle=attrs.match(/\btitle\s*=\s*["']([^"']+)["']/i);title=ahText(altTitle?altTitle[1]:'');}if(!title)continue;var im=body.match(/<img\b[^>]*\b(?:src|data-src)\s*=\s*["']([^"']+)["'][^>]*>/i);var cover=im?im[1]:'';if(!cover){var bg=(attrs+' '+body).match(/background-image\s*:\s*url\(['"]?([^'")]+)['"]?\)/i);if(bg)cover=bg[1];}if(!cover){var sm=body.match(/<source\b[^>]*\bsrcset\s*=\s*["']([^"']+)["']/i);if(sm){cover=sm[1].split(',')[0].trim().split(/\s+/)[0];}}var sm2=href.match(isCreator?/\/creator\/([^/?#]+)/i:/\/clip\/([^/?#]+)/i);var slug=sm2?sm2[1]:'';if(!slug)continue;var fullHref=href;if(/^\//.test(fullHref)){fullHref='https://asmrhoney.com'+fullHref;}var fullCover=cover;if(fullCover&&/^\//.test(fullCover)){fullCover='https://asmrhoney.com'+fullCover;}var c={_type:isCreator?'creator':'htmlclip',slug:slug,href:fullHref,title:title,coverUrl:fullCover,creator:'',tags:[],intro:'',duration:'',language:'',playCount:''};if(isCreator){c.creator=title;var meta=body.match(/<div\b[^>]*class=["'][^"']*clip-meta[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);c.intro=ahText(meta?meta[1]:'');}else{var cr=body.match(/<span\b[^>]*class=["'][^"']*creator-name[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);c.creator=ahText(cr?cr[1]:'');var dt=body.match(/<span\b[^>]*class=["'][^"']*clip-date["'][^>]*>([\s\S]*?)<\/span>/i);var du=body.match(/<span\b[^>]*class=["'][^"']*duration-pill["'][^>]*>([\s\S]*?)<\/span>/i);var pc=body.match(/<span\b[^>]*class=["'][^"']*card-play-number["'][^>]*>([\s\S]*?)<\/span>/i);var date=ahText(dt?dt[1]:'');c.duration=ahText(du?du[1]:'');c.playCount=ahText(pc?pc[1]:'');c._sortDate=date;c.intro=(c.duration?'时长：'+c.duration+'；':'')+(date?'日期：'+date+'；':'')+(c.playCount?'播放量：'+c.playCount:'');var tr=/<span\b([^>]*)>([\s\S]*?)<\/span>/gi;var tm;while((tm=tr.exec(body))!==null){var tg=(tm[1]||'').match(/\bdata-trigger-slug\s*=\s*["']([^"']+)["']/i);if(tg)c.tags.push(tg[1]);}}out.push(c);}if(!isCreatorIndex){out=ahSortClips(out,u);}return out.map(function(c){if(c&&c._sortDate!=null){delete c._sortDate;}return JSON.stringify(c);});}
 function ahAutoList(s,url){return ahList(s,String(url||''));}
 
-/* ------------------------- 通用请求与解析 ------------------------- */
-
 function ahRequest(url) {
     var target = String(url || "");
-    if (!/^https?:\/\//i.test(target)) {
-        target = ROOT_URL + (target.charAt(0) === "/" ? "" : "/") + target;
-    }
+    if (!/^https?:\/\//i.test(target)) target = ROOT_URL + (target.charAt(0) === "/" ? "" : "/") + target;
     var response = java.ajax(target);
     return String(response == null ? "" : response);
 }
-
 function ahAbsolute(url) {
     var value = String(url || "").trim();
     if (!value) return "";
     if (/^https?:\/\//i.test(value)) return value;
     if (value.indexOf("//") === 0) return "https:" + value;
-    if (value.charAt(0) === "/") return ROOT_URL + value;
-    return ROOT_URL + "/" + value;
+    return value.charAt(0) === "/" ? ROOT_URL + value : ROOT_URL + "/" + value;
 }
-
 function ahDecode(value) {
-    var text = String(value || "");
-    return text
-        .replace(/&amp;/gi, "&")
-        .replace(/&quot;/gi, '"')
-        .replace(/&#39;|&apos;/gi, "'")
-        .replace(/&lt;/gi, "<")
-        .replace(/&gt;/gi, ">")
-        .replace(/&#x2F;/gi, "/");
+    return String(value || "").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"')
+        .replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,"<").replace(/&gt;/gi,">");
 }
-
 function ahAttr(html, name) {
-    var re = new RegExp("\\b" + name + "\\s*=\\s*([\\"'])([\\s\\S]*?)\\1", "i");
+    var re = new RegExp("\\b" + name + "\\s*=\\s*([\"'])([\\s\\S]*?)\\1", "i");
     var match = String(html || "").match(re);
     return match ? ahDecode(match[2]) : "";
 }
-
 function ahMeta(html, property) {
     var source = String(html || "");
-    var re1 = new RegExp("<meta\\b[^>]*(?:property|name)=([\\"'])" + property + "\\1[^>]*>", "i");
-    var match = source.match(re1);
-    if (!match) {
-        var re2 = new RegExp("<meta\\b[^>]*content=([\\"'])([\\s\\S]*?)\\1[^>]*(?:property|name)=([\\"'])" + property + "\\3[^>]*>", "i");
-        match = source.match(re2);
-        return match ? ahDecode(match[2]) : "";
-    }
-    return ahAttr(match[0], "content");
+    var re = new RegExp("<meta\\b[^>]*(?:property|name)=[\"']" + property + "[\"'][^>]*>", "i");
+    var match = source.match(re);
+    if (match) return ahAttr(match[0], "content");
+    var re2 = new RegExp("<meta\\b[^>]*content=[\"']([^\"']*)[\"'][^>]*(?:property|name)=[\"']" + property + "[\"'][^>]*>", "i");
+    match = source.match(re2);
+    return match ? ahDecode(match[1]) : "";
 }
-
 function ahHtmlTitle(html) {
-    var match = String(html || "").match(/<h1\\b[^>]*>([\\s\\S]*?)<\\/h1>/i);
-    if (!match) match = String(html || "").match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i);
+    var match = String(html || "").match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i);
+    if (!match) match = String(html || "").match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
     return match ? ahText(match[1]) : "";
 }
-
 function ahParseJsonItems(values) {
     var result = [];
     if (!values || typeof values.length !== "number") return result;
@@ -357,7 +337,6 @@ function ahParseJsonItems(values) {
     }
     return result;
 }
-
 function ahQuery(url, key, value) {
     var target = String(url || "");
     var encoded = encodeURIComponent(String(value == null ? "" : value));
@@ -365,7 +344,6 @@ function ahQuery(url, key, value) {
     if (re.test(target)) return target.replace(re, "$1" + key + "=" + encoded);
     return target + (target.indexOf("?") >= 0 ? "&" : "?") + key + "=" + encoded;
 }
-
 function ahFilterValues(filters, key) {
     if (!filters || filters[key] == null) return [];
     var value = filters[key];
@@ -376,7 +354,6 @@ function ahFilterValues(filters, key) {
     }
     return [String(value)];
 }
-
 function ahBuildConditions(url, filters) {
     var target = String(url || "");
     var selected = ahFilterValues(filters, "tags");
@@ -388,7 +365,7 @@ function ahBuildConditions(url, filters) {
     }
     var regionValues = ahFilterValues(filters, "region");
     var regionName = regionValues.length ? regionValues[0] : "";
-    var regionMap = { "全站": "all", "中文": "zh", "日韩": "jp-kr", "欧美": "western", "全部": "all" };
+    var regionMap = { "全站":"all", "中文":"zh", "日韩":"jp-kr", "欧美":"western", "全部":"all" };
     var region = regionMap[regionName] || regionName || ahParam(target, "region") || "all";
     var modeValues = ahFilterValues(filters, "mode");
     var modeName = modeValues.length ? modeValues[0] : "";
@@ -403,36 +380,33 @@ function ahBuildConditions(url, filters) {
     }
     return target;
 }
-
 function ahBuildApiUrl(base, page, sortKey, filters, keyword) {
     var sort = String(sortKey || ahParam(base, "ah_sort") || "updated");
     if (["views", "duration", "updated"].indexOf(sort) < 0) sort = "updated";
-    var target = String(base || "");
-    var region = ahParam(target, "region") || "all";
+    var conditions = ahBuildConditions(base, filters);
+    var hasTags = !!ahParam(conditions, "ah_tags");
     var isSearch = keyword != null && String(keyword).trim() !== "";
-    var conditions = ahBuildConditions(target, filters);
-    if (isSearch || sort !== "updated" || ahParam(conditions, "ah_active")) {
+    var region = ahParam(conditions, "region") || "all";
+    var target;
+    if (isSearch || sort !== "updated" || hasTags) {
         target = ROOT_URL + "/data/clips-search.json";
     } else {
         target = ROOT_URL + "/data/clips-page-" + Math.max(1, Number(page) || 1) + ".json";
     }
-    target = ahQuery(target, "region", ahParam(conditions, "region") || region);
+    target = ahQuery(target, "region", region);
     target = ahQuery(target, "ah_sort", sort);
     if (isSearch) target = ahQuery(target, "ah_q", String(keyword).trim());
-    var tags = ahParam(conditions, "ah_tags");
-    if (tags) {
+    if (hasTags) {
         target = ahQuery(target, "ah_active", "1");
-        target = ahQuery(target, "ah_tags", tags);
+        target = ahQuery(target, "ah_tags", ahParam(conditions, "ah_tags"));
         target = ahQuery(target, "ah_mode", ahParam(conditions, "ah_mode") || "and");
     }
     if (page > 1) target = ahQuery(target, "page", page);
     return target;
 }
-
 function ahWorkFromClip(item) {
     if (!item || !item.slug || !item.title) return null;
-    var slug = String(item.slug).replace(/^\\/+|\\/+$/g, "");
-    var author = item.creator ? String(item.creator) : "";
+    var slug = String(item.slug).replace(/^\/+|\/+$/g, "");
     var duration = ahDuration(item.duration);
     var intro = [];
     if (duration && duration !== "0:00") intro.push("时长：" + duration);
@@ -440,7 +414,7 @@ function ahWorkFromClip(item) {
     if (item.playCount != null && item.playCount !== "") intro.push("播放量：" + item.playCount);
     return {
         name: String(item.title),
-        author: author,
+        author: item.creator ? String(item.creator) : "",
         bookUrl: ROOT_URL + "/clip/" + slug + "/",
         coverUrl: ahAbsolute(item.coverUrl || item.thumbnail || item.image || ""),
         intro: intro.join("；"),
@@ -449,23 +423,30 @@ function ahWorkFromClip(item) {
         type: 4
     };
 }
-
 function ahItemsFromApi(data, url, keyword) {
     var parsed = ahJson(data);
     var clips = parsed && Array.isArray(parsed.clips) ? parsed.clips : [];
-    var raw = keyword ? ahSearchAll(data, url) : ahList(data, url);
-    var normalized = ahParseJsonItems(raw);
+    /* ahList 同时执行原源的区域、标签 AND/OR、播放量补充与排序逻辑。 */
+    var normalized = ahParseJsonItems(ahList(data, url));
     var result = [];
     var seen = {};
+    var kw = String(keyword || "").toLowerCase().trim();
     for (var i = 0; i < normalized.length; i++) {
         var item = normalized[i];
+        if (kw) {
+            var title = String(item.title || "").toLowerCase();
+            var creator = String(item.creator || "").toLowerCase();
+            var creatorName = creator;
+            var dict = ahGetDicts();
+            if (dict.creators[String(creator).toLowerCase()]) creatorName = String(dict.creators[String(creator).toLowerCase()]).toLowerCase();
+            if (title.indexOf(kw) < 0 && creator.indexOf(kw) < 0 && creatorName.indexOf(kw) < 0) continue;
+        }
         var work = ahWorkFromClip(item);
-        if (!work) continue;
-        if (seen[work.bookUrl]) continue;
+        if (!work || seen[work.bookUrl]) continue;
         seen[work.bookUrl] = true;
         result.push(work);
     }
-    if (!result.length && clips.length) {
+    if (!result.length && !kw && clips.length) {
         for (var j = 0; j < clips.length; j++) {
             var fallback = ahWorkFromClip(clips[j]);
             if (fallback && !seen[fallback.bookUrl]) {
@@ -477,8 +458,7 @@ function ahItemsFromApi(data, url, keyword) {
     return result;
 }
 
-/* ------------------------- 搜索 ------------------------- */
-
+/* 搜索：关键词、区域、标签多选及 AND/OR，排序均映射到站点 JSON API。 */
 function getSearchSorts(key) {
     return [
         { key: "updated", label: "最新更新", default: true },
@@ -486,7 +466,6 @@ function getSearchSorts(key) {
         { key: "duration", label: "视频时长" }
     ];
 }
-
 function getSearchFilters(key) {
     return [
         { key: "tags", label: "标签（可多选）", type: "multiSelect", values: ["全部"].concat(Object.keys(TAG_MAP)) },
@@ -494,18 +473,15 @@ function getSearchFilters(key) {
         { key: "region", label: "区域", type: "select", values: ["全站", "中文", "日韩", "欧美"] }
     ];
 }
-
 function search(key, page, sortKey, filters) {
     var currentPage = Math.max(1, Number(page) || 1);
     var target = ahBuildApiUrl(ROOT_URL + "/data/clips-search.json", currentPage, sortKey || "updated", filters || {}, key);
-    var data = ahRequest(target);
-    var result = ahItemsFromApi(data, target, key);
+    var result = ahItemsFromApi(ahRequest(target), target, key);
     java.log("[ASMRHoney搜索] page=" + currentPage + " sort=" + (sortKey || "updated") + " count=" + result.length);
     return result;
 }
 
-/* ------------------------- 发现、筛选与排序 ------------------------- */
-
+/* 发现：普通作品列表，动态排序和筛选真实进入请求参数。 */
 function getExploreSorts(url) {
     return [
         { key: "updated", label: "更新时间", default: true },
@@ -513,49 +489,35 @@ function getExploreSorts(url) {
         { key: "duration", label: "视频时长" }
     ];
 }
-
 function getExploreFilters(url) {
     return [
-        { key: "tags", label: "标签（最多选择三个）", type: "multiSelect", values: ["全部"].concat(Object.keys(TAG_MAP)) },
+        { key: "tags", label: "标签（可多选）", type: "multiSelect", values: ["全部"].concat(Object.keys(TAG_MAP)) },
         { key: "mode", label: "匹配模式", type: "select", values: ["全部符合（AND）", "任意符合（OR）"] },
         { key: "region", label: "区域", type: "select", values: ["全站", "中文", "日韩", "欧美"] }
     ];
 }
-
 function explore(url, page, sortKey, filters) {
     var currentPage = Math.max(1, Number(page) || 1);
     var sourceUrl = String(url || ROOT_URL + "/data/clips-page-1.json?region=all&ah_sort=updated");
-    var target;
-    if (/\\/creators\\/?(?:[?#]|$)/i.test(sourceUrl) || /\\/creator\\//i.test(sourceUrl)) {
-        return [];
-    }
-    target = ahBuildApiUrl(sourceUrl, currentPage, sortKey || ahParam(sourceUrl, "ah_sort") || "updated", filters || {}, null);
-    var data = ahRequest(target);
-    var result = ahItemsFromApi(data, target, null);
+    if (/\/creators\/?(?:[?#]|$)/i.test(sourceUrl) || /\/creator\//i.test(sourceUrl)) return [];
+    var target = ahBuildApiUrl(sourceUrl, currentPage, sortKey || ahParam(sourceUrl, "ah_sort") || "updated", filters || {}, null);
+    var result = ahItemsFromApi(ahRequest(target), target, null);
     java.log("[ASMRHoney发现] page=" + currentPage + " url=" + target + " count=" + result.length);
     return result;
 }
 
-/* ------------------------- 作品详情 ------------------------- */
-
+/* 作品详情：从原始 HTML 读取封面、简介、作者和标签。 */
 function getBookInfo(book) {
     var url = String(book.bookUrl || "");
-    if (/([?&])audioTrack=/.test(url)) {
-        return {
-            name: String(book.name || "ASMR 音频"),
-            author: String(book.author || ""),
-            intro: "作者主页音频轨道",
-            coverUrl: String(book.coverUrl || ""),
-            kind: "音频",
-            tocUrl: url,
-            type: 4
-        };
+    if (/[?&]audioTrack=/.test(url)) {
+        return { name: String(book.name || "ASMR 音频"), author: String(book.author || ""),
+            intro: "作者主页音频轨道", coverUrl: String(book.coverUrl || ""), kind: "音频", tocUrl: url, type: 4 };
     }
     var html = ahRequest(url);
     var title = ahHtmlTitle(html) || String(book.name || "");
     var cover = ahMeta(html, "og:image") || String(book.coverUrl || "");
     var intro = ahMeta(html, "og:description") || ahMeta(html, "description") || String(book.intro || "");
-    var creatorMatch = html.match(/href=["'](?:https?:\\/\\/asmrhoney\\.com)?\\/creator\\/([^/"'?#]+)["']/i);
+    var creatorMatch = html.match(/href=["'](?:https?:\/\/asmrhoney\.com)?\/creator\/([^\/"'?#]+)["']/i);
     var creatorSlug = creatorMatch ? creatorMatch[1] : "";
     var dict = ahGetDicts();
     var author = creatorSlug ? (dict.creators[String(creatorSlug).toLowerCase()] || creatorSlug) : String(book.author || "");
@@ -566,19 +528,11 @@ function getBookInfo(book) {
         var translated = ahTranslateTags([match[1]]);
         if (translated && tags.indexOf(translated) < 0) tags.push(translated);
     }
-    return {
-        name: title,
-        author: author,
-        coverUrl: ahAbsolute(cover),
-        intro: intro,
-        kind: tags.length ? tags.join("、") : String(book.kind || ""),
-        tocUrl: url,
-        type: 4
-    };
+    return { name: title, author: author, coverUrl: ahAbsolute(cover), intro: intro,
+        kind: tags.length ? tags.join("、") : String(book.kind || ""), tocUrl: url, type: 4 };
 }
 
-/* ------------------------- 目录与播放 ------------------------- */
-
+/* 视频 og:video 与作者主页 audioTrack CDN 地址。 */
 function ahMediaUrl(html, chapterUrl) {
     var url = String(chapterUrl || "");
     var audio = url.match(/[?&]audioTrack=([^&#]+)/i);
@@ -589,31 +543,29 @@ function ahMediaUrl(html, chapterUrl) {
     }
     var video = ahMeta(html, "og:video");
     if (!video) {
-        var match = String(html || "").match(/<meta\\b[^>]*content=["']([^"']+)["'][^>]*property=["']og:video["']/i);
+        var match = String(html || "").match(/<meta\b[^>]*content=["']([^"']+)["'][^>]*property=["']og:video["']/i);
         if (match) video = ahDecode(match[1]);
     }
     if (!video) {
-        var source = String(html || "").match(/<source\\b[^>]*src=["']([^"']+)["'][^>]*>/i);
+        var source = String(html || "").match(/<source\b[^>]*src=["']([^"']+)["'][^>]*>/i);
         if (source) video = ahDecode(source[1]);
     }
     return ahAbsolute(video);
 }
-
 function getChapters(book) {
     var url = String(book.tocUrl || book.bookUrl || "");
-    var isAudio = /[?&]audioTrack=/.test(url);
-    if (isAudio) {
-        var audioId = ahParam(url, "audioTrack");
-        return [{ title: String(book.name || "音频"), url: url, resourceUrl: "https://cdn.asmrhoney.com/audio/" + audioId + "/audio.mp3" }];
+    var audio = url.match(/[?&]audioTrack=([^&#]+)/i);
+    if (audio) {
+        var id = audio[1];
+        try { id = decodeURIComponent(id); } catch (ignored) {}
+        return [{ title: String(book.name || "音频"), url: url,
+            resourceUrl: "https://cdn.asmrhoney.com/audio/" + id + "/audio.mp3" }];
     }
     var html = ahRequest(url);
     var mediaUrl = ahMediaUrl(html, url);
-    if (!mediaUrl) {
-        throw "ASMRHoney：作品页未找到可播放的视频地址";
-    }
+    if (!mediaUrl) throw "ASMRHoney：作品页未找到可播放的视频地址";
     return [{ title: String(book.name || ahHtmlTitle(html) || "在线播放"), url: url, resourceUrl: mediaUrl }];
 }
-
 function getContent(chapter, book, nextChapterUrl) {
     if (chapter && chapter.resourceUrl) return String(chapter.resourceUrl);
     var url = String(chapter && chapter.url || book && book.bookUrl || "");
@@ -622,45 +574,35 @@ function getContent(chapter, book, nextChapterUrl) {
     return media;
 }
 
-/* ------------------------- 人物 / 作者能力 ------------------------- */
-
+/* 作者目录和人物主页：使用 legado.profile v1，人物与作品保持不同数据模型。 */
 function getProfileCapabilities() {
     return {
         protocol: "legado.profile",
         version: 1,
         capabilities: {
-            profileList: true,
-            profileDetail: true,
-            profileWorks: true,
-            profileWorkSorts: false,
-            profileWorkFilters: false
+            profileList: true, profileDetail: true, profileWorks: true,
+            profileWorkSorts: false, profileWorkFilters: false
         },
         directories: [
             { id: "creators", title: "全部作者", url: ROOT_URL + "/creators/", itemType: "profile" }
         ]
     };
 }
-
 function ahProfileSlug(url) {
-    var match = String(url || "").match(/\\/creator\\/([^/?#]+)/i);
+    var match = String(url || "").match(/\/creator\/([^/?#]+)/i);
     return match ? match[1] : "";
 }
-
 function ahProfileItem(item) {
     if (!item || item._type !== "creator" || !item.slug || !item.title) return null;
     return {
-        sourceProfileId: String(item.slug),
-        name: String(item.title),
+        sourceProfileId: String(item.slug), name: String(item.title),
         profileUrl: ahAbsolute(item.href || ("/creator/" + item.slug + "/")),
-        avatarUrl: ahAbsolute(item.coverUrl || ""),
-        intro: String(item.intro || ""),
-        extraInfo: {}
+        avatarUrl: ahAbsolute(item.coverUrl || ""), intro: String(item.intro || ""), extraInfo: {}
     };
 }
-
-function ahNextPage(html, currentUrl, currentPage) {
+function ahNextPage(html, currentPage) {
     var source = String(html || "");
-    var links = source.match(/<a\\b[^>]*href=["'][^"']+["'][^>]*>[\\s\\S]*?<\\/a>/gi) || [];
+    var links = source.match(/<a\b[^>]*href=["'][^"']+["'][^>]*>[\s\S]*?<\/a>/gi) || [];
     var candidates = [];
     for (var i = 0; i < links.length; i++) {
         var link = links[i];
@@ -669,24 +611,20 @@ function ahNextPage(html, currentUrl, currentPage) {
         var rel = ahAttr(link, "rel");
         var aria = ahAttr(link, "aria-label");
         if (/next/i.test(rel + " " + aria) || /下一页|下页|next/i.test(label)) return ahAbsolute(href);
-        var pageMatch = href.match(/[?&](?:page|paged)=([0-9]+)/i) || href.match(/\\/page\\/([0-9]+)(?:\\/|$)/i);
-        if (pageMatch && Number(pageMatch[1]) > currentPage) {
-            candidates.push({ page: Number(pageMatch[1]), url: ahAbsolute(href) });
-        }
+        var pageMatch = href.match(/[?&](?:page|paged)=([0-9]+)/i) || href.match(/\/page\/([0-9]+)(?:\/|$)/i);
+        if (pageMatch && Number(pageMatch[1]) > currentPage) candidates.push({ page: Number(pageMatch[1]), url: ahAbsolute(href) });
     }
     candidates.sort(function(a, b) { return a.page - b.page; });
     return candidates.length ? candidates[0].url : "";
 }
-
 function ahPageUrl(url, page) {
     var target = String(url || "");
     var current = Math.max(1, Number(page) || 1);
     if (current <= 1) return target;
     if (/([?&])page=/.test(target)) return ahQuery(target, "page", current);
-    if (/\\/page\\/[0-9]+\\/?$/i.test(target)) return target.replace(/\\/page\\/[0-9]+\\/?$/i, "/page/" + current + "/");
+    if (/\/page\/[0-9]+\/?$/i.test(target)) return target.replace(/\/page\/[0-9]+\/?$/i, "/page/" + current + "/");
     return ahQuery(target, "page", current);
 }
-
 function getProfileList(url, page, filters, cursor) {
     var currentPage = Math.max(1, Number(page) || 1);
     var target = cursor ? ahAbsolute(cursor) : ahPageUrl(url || (ROOT_URL + "/creators/"), currentPage);
@@ -697,11 +635,10 @@ function getProfileList(url, page, filters, cursor) {
         var profile = ahProfileItem(parsed[i]);
         if (profile) items.push(profile);
     }
-    var next = ahNextPage(html, target, currentPage);
+    var next = ahNextPage(html, currentPage);
     java.log("[ASMRHoney作者目录] page=" + currentPage + " count=" + items.length + " next=" + !!next);
     return { items: items, page: currentPage, nextPageUrl: next || null, hasNext: !!next };
 }
-
 function getProfile(profile, profileUrl) {
     var url = ahAbsolute(profileUrl || profile && profile.profileUrl || "");
     if (!url) throw "ASMRHoney：作者主页地址为空";
@@ -711,23 +648,18 @@ function getProfile(profile, profileUrl) {
     var dict = ahGetDicts();
     var name = slug && dict.creators[String(slug).toLowerCase()] ? dict.creators[String(slug).toLowerCase()] : title;
     var avatar = "";
-    var avatarMatch = html.match(/(?:src|data-src)=["']([^"']*creator-avatars\\/[^"']+)["']/i);
+    var avatarMatch = html.match(/(?:src|data-src)=["']([^"']*creator-avatars\/[^"']+)["']/i);
     if (avatarMatch) avatar = ahAbsolute(avatarMatch[1]);
     var intro = ahMeta(html, "og:description") || "";
-    var count = "";
-    var countMatch = html.match(/([0-9,]+)\\s*(?:clips|videos|作品)/i);
+    var count;
+    var countMatch = html.match(/([0-9,]+)\s*(?:clips|videos|作品)/i);
     if (countMatch) count = Number(countMatch[1].replace(/,/g, ""));
     return {
-        sourceProfileId: slug,
-        name: name || title,
-        profileUrl: url,
-        avatarUrl: avatar || String(profile && profile.avatarUrl || ""),
-        intro: intro,
-        workCount: count === "" ? undefined : count,
-        extraInfo: {}
+        sourceProfileId: slug, name: name || title, profileUrl: url,
+        avatarUrl: avatar || String(profile && profile.avatarUrl || ""), intro: intro,
+        workCount: count, extraInfo: {}
     };
 }
-
 function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
     var currentPage = Math.max(1, Number(page) || 1);
     var url = ahAbsolute(profileUrl || profile && profile.profileUrl || "");
@@ -736,24 +668,25 @@ function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
     var html = ahRequest(target);
     var parsed = ahParseJsonItems(ahHtmlList(html, target));
     var items = [];
+    var seen = {};
     for (var i = 0; i < parsed.length; i++) {
         var item = parsed[i];
-        if (item._type === "clip") {
+        if (item._type === "htmlclip" || item._type === "clip") {
             var work = ahWorkFromClip(item);
-            if (work) items.push(work);
+            if (work && !seen[work.bookUrl]) {
+                seen[work.bookUrl] = true;
+                items.push(work);
+            }
         }
     }
-
-    /* 作者主页的独立音频卡片也作为可播放作品返回。 */
-    var articleRe = /<article\\b([^>]*)>([\\s\\S]*?)<\\/article>/gi;
+    /* 作者主页的 audio-card 作为独立可播放作品返回。 */
+    var articleRe = /<article\b([^>]*)>([\s\S]*?)<\/article>/gi;
     var article;
-    var seen = {};
-    for (var j = 0; j < items.length; j++) seen[items[j].bookUrl] = true;
     while ((article = articleRe.exec(html)) !== null) {
         var attrs = article[1] || "";
         var body = article[2] || "";
-        if (!/\\baudio-card\\b/i.test(attrs)) continue;
-        var titleMatch = body.match(/<h[1-6]\\b[^>]*>([\\s\\S]*?)<\\/h[1-6]>/i);
+        if (!/\baudio-card\b/i.test(attrs)) continue;
+        var titleMatch = body.match(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/i);
         var idMatch = (attrs + " " + body).match(/data-audio-track=["']([^"']+)["']/i);
         if (!titleMatch || !idMatch) continue;
         var audioId = idMatch[1];
@@ -761,18 +694,14 @@ function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
         var audioUrl = url + (url.indexOf("?") >= 0 ? "&" : "?") + "audioTrack=" + encodeURIComponent(audioId);
         if (seen[audioUrl]) continue;
         seen[audioUrl] = true;
-        var imageMatch = body.match(/<img\\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
+        var imageMatch = body.match(/<img\b[^>]*(?:src|data-src)=["']([^"']+)["']/i);
         items.push({
-            name: ahText(titleMatch[1]),
-            author: String(profile && profile.name || ""),
-            bookUrl: audioUrl,
-            coverUrl: imageMatch ? ahAbsolute(imageMatch[1]) : "",
-            intro: "作者主页音频轨道",
-            kind: "音频",
-            type: 4
+            name: ahText(titleMatch[1]), author: String(profile && profile.name || ""),
+            bookUrl: audioUrl, coverUrl: imageMatch ? ahAbsolute(imageMatch[1]) : "",
+            intro: "作者主页音频轨道", kind: "音频", type: 4
         });
     }
-    var next = ahNextPage(html, target, currentPage);
+    var next = ahNextPage(html, currentPage);
     java.log("[ASMRHoney作者作品] page=" + currentPage + " count=" + items.length + " next=" + !!next);
     return { items: items, page: currentPage, nextPageUrl: next || null, hasNext: !!next };
 }
