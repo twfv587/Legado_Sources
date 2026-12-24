@@ -274,7 +274,7 @@ function getBookInfo(book) {
             var genreName = textOf(genreLink);
             var genreUrl = absoluteUrl(genreLink.attr("href"));
             if (!genreName || !genreUrl || genreNames.indexOf(genreName) >= 0) continue;
-            if (!/\\/genres\\//i.test(genreUrl)) continue;
+            if (genreUrl.toLowerCase().indexOf("/genres/") < 0) continue;
             genreNames.push(genreName);
             profileVariables["genreUrl:" + genreName] = genreUrl;
         }
