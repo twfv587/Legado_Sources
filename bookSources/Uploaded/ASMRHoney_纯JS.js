@@ -401,7 +401,7 @@ function ahBuildApiUrl(base, page, sortKey, filters, keyword) {
         target = ahQuery(target, "ah_tags", ahParam(conditions, "ah_tags"));
         target = ahQuery(target, "ah_mode", ahParam(conditions, "ah_mode") || "and");
     }
-    if (page > 1) target = ahQuery(target, "page", page);
+    if (page > 1 && (isSearch || sort !== "updated" || hasTags)) target = ahQuery(target, "page", page);
     return target;
 }
 function ahWorkFromClip(item) {
