@@ -2443,7 +2443,6 @@ function getBookInfo(book) {
     for (var i = 0; i < rows.size(); i++) {
         var row = rows.get(i);
         var label = textOf(row.selectFirst("dt"));
-        var labelLower = label.toLowerCase();
         var links = getFactLinks(row);
         if (!links || !links.size()) continue;
 
@@ -2549,7 +2548,7 @@ function findProfileNextPageUrl(doc, currentPage) {
         var label = textOf(link);
 
         if (rel.indexOf("next") >= 0 ||
-            classes.split(/\\s+/).indexOf("next") >= 0 ||
+            classes.split(/\s+/).indexOf("next") >= 0 ||
             /下一页|下页|next/i.test(aria) ||
             /下一页|下页|next/i.test(label)) {
             return absoluteUrl(href);
@@ -2561,8 +2560,8 @@ function findProfileNextPageUrl(doc, currentPage) {
             String(link.parent() ? link.parent().className() : "")
         )) continue;
 
-        var pageMatch = href.match(/[?&](?:page|paged)=(\\d+)/i) ||
-            href.match(/\\/page\\/(\\d+)(?:\\/|$)/i);
+        var pageMatch = href.match(/[?&](?:page|paged)=(\d+)/i) ||
+            href.match(/\/page\/(\d+)(?:\/|$)/i);
         if (!pageMatch) continue;
         var pageNumber = Number(pageMatch[1]);
         if (pageNumber > currentPage) {
