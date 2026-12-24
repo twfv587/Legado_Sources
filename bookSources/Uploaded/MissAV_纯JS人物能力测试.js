@@ -444,11 +444,6 @@ function getContent(chapter, book, nextChapterUrl) {
  * 未声明或函数不存在的旧 JS 书源必须继续走原有作品解析链路。
  */
 function getProfileCapabilities() {
-    var debutYears = ["不限"];
-    for (var year = 2025; year >= 2000; year--) debutYears.push(year + "以前");
-    var cupValues = ["不限"];
-    for (var cupCode = 65; cupCode <= 80; cupCode++) cupValues.push(String.fromCharCode(cupCode) + "罩杯");
-
     return {
         protocol: "legado.profile",
         version: 1,
