@@ -2160,6 +2160,36 @@ function pageUrl(url, page) {
     return target + (target.indexOf("?") >= 0 ? "&" : "?") + "page=" + number;
 }
 
+/* 统一把书源排序 key 映射为 CableAV 的 or 查询参数，并保留分页/搜索等其他参数。 */
+function withSortOrder(url, sortKey) {
+    var target = absoluteUrl(url);
+    var hash = "";
+    var hashIndex = target.indexOf("#");
+    if (hashIndex >= 0) {
+        hash = target.substring(hashIndex);
+        target = target.substring(0, hashIndex);
+    }
+
+    var queryIndex = target.indexOf("?");
+    var base = queryIndex >= 0 ? target.substring(0, queryIndex) : target;
+    var query = queryIndex >= 0 ? target.substring(queryIndex + 1) : "";
+    var parts = query ? query.split("&") : [];
+    var kept = [];
+
+    for (var i = 0; i < parts.length; i++) {
+        if (!parts[i]) continue;
+        var name = parts[i].split("=")[0];
+        if (String(name).toLowerCase() !== "or") kept.push(parts[i]);
+    }
+
+    var sort = String(sortKey || "").trim().toLowerCase();
+    if (sort === "viewed" || sort === "likes") {
+        kept.push("or=" + encodeURIComponent(sort));
+    }
+
+    return base + (kept.length ? "?" + kept.join("&") : "") + hash;
+}
+
 function requestHtml(url) {
     return String(java.ajax(absoluteUrl(url)) || "");
 }
@@ -2276,10 +2306,24 @@ function parseWorkList(html, sourcePageUrl) {
 
 /* ------------------------- 搜索 ------------------------- */
 
-function search(key, page) {
+function getSearchSorts(key) {
+    return [
+        { key: "latest", label: "最新", default: true },
+        { key: "viewed", label: "最多播放" },
+        { key: "likes", label: "最受欢迎" }
+    ];
+}
+
+function search(key, page, sortKey, filters) {
     var target = ROOT_URL + "/search?q=" +
-        encodeURIComponent(String(key || "").trim()) +
-        "&page=" + (Number(page) || 1);
+        encodeURIComponent(String(key || "").trim());
+    target = withSortOrder(target, sortKey);
+    target = pageUrl(target, page || 1);
+
+    try {
+        java.log("[CableAV搜索] sort=" + (sortKey || "latest") + " url=" + target);
+    } catch (ignored) {}
+
     return parseWorkList(requestHtml(target), target);
 }
 
@@ -2313,6 +2357,14 @@ function prefixedValues(prefix, values) {
  * 因此将原来互斥的多组下拉项合并成一个下拉项，并给作者/片商选项加组名前缀，
  * 避免旧选择残留时出现多个条件互相覆盖。
  */
+function getExploreSorts(url) {
+    return [
+        { key: "latest", label: "最新", default: true },
+        { key: "viewed", label: "最多播放" },
+        { key: "likes", label: "最受欢迎" }
+    ];
+}
+
 function getExploreFilters(url) {
     if (hasExplorePath(url, "AV大全")) {
         return [
@@ -2400,10 +2452,12 @@ function explore(url, page, sortKey, filters) {
     target = target.replace(/[?#].*$/, "").replace(/\/+$/, "");
     var selected = getExploreFilterSelection(url, filters);
     if (selected) target += "/" + encodeURIComponent(selected);
+    target = withSortOrder(target, sortKey);
     target = pageUrl(target, page || 1);
 
     try {
-        java.log("[CableAV发现] filter=" + (selected || "全部") + " url=" + target);
+        java.log("[CableAV发现] filter=" + (selected || "全部") +
+            " sort=" + (sortKey || "latest") + " url=" + target);
     } catch (ignored) {}
 
     return parseWorkList(requestHtml(target), target);
@@ -2527,7 +2581,7 @@ function getProfileCapabilities() {
             profileList: false,
             profileDetail: false,
             profileWorks: true,
-            profileWorkSorts: false,
+            profileWorkSorts: true,
             profileWorkFilters: false
         }
     };
@@ -2573,9 +2627,18 @@ function findProfileNextPageUrl(doc, currentPage) {
     return numericCandidates.length ? numericCandidates[0].url : "";
 }
 
+function getProfileWorkSorts(profile, profileUrl) {
+    return [
+        { key: "latest", label: "最新", default: true },
+        { key: "viewed", label: "最多播放" },
+        { key: "likes", label: "最受欢迎" }
+    ];
+}
+
 function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
     var currentPage = Math.max(1, Number(page) || 1);
     var target = cursor ? absoluteUrl(cursor) : pageUrl(profileUrl, currentPage);
+    target = withSortOrder(target, sortKey);
     var html = requestHtml(target);
     var doc = documentOf(html, target);
     var items = parseWorkList(html, target);
@@ -2583,8 +2646,8 @@ function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
 
     try {
         java.log("[CableAV人物作品] 人物=" + (profile && profile.name || "") +
-            " page=" + currentPage + " items=" + items.length +
-            " hasNext=" + !!nextPageUrl + " url=" + target);
+            " page=" + currentPage + " sort=" + (sortKey || "latest") +
+            " items=" + items.length + " hasNext=" + !!nextPageUrl + " url=" + target);
     } catch (ignored) {}
 
     return {
