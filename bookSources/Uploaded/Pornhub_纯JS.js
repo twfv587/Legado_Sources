@@ -395,7 +395,7 @@ function getProfileCapabilities() {
                 title: "演员列表",
                 url: "/pornstars",
                 itemType: "profile",
-                filters: []
+                filters: getExploreFilters("/pornstars")
             }
         ]
     };
@@ -410,7 +410,13 @@ function PH_profileId(url) {
 function getProfileList(url, page, filters, cursor) {
     var currentPage = Math.max(1, parseInt(page || 1, 10) || 1);
     var base = PH_resolveUrl(url || "/pornstars");
-    var target = cursor ? PH_resolveUrl(cursor) : PH_pageUrl(base, currentPage);
+    var target = cursor ? PH_resolveUrl(cursor) : base;
+    var params = PH_filterParams(filters || {});
+    if (params.length) {
+        target = target.replace(/[?&]page=\\d+/i, "").replace(/[?&]$/, "");
+        target += (target.indexOf("?") >= 0 ? "&" : "?") + params.join("&");
+    }
+    target = PH_pageUrl(target, currentPage);
     var html = PH_requestHtml(target);
     var raw = phModelItems(html);
     var items = [];
