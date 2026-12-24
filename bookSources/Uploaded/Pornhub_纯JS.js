@@ -234,8 +234,29 @@ function PH_readBody(response) {
     return String(response || "");
 }
 
+function PH_resolveUrl(value) {
+    var u = String(value || "").trim();
+    if (!u) return "";
+    if (u.indexOf("//") === 0) u = "https:" + u;
+    var root = phBase();
+    if (/^https?:\/\//i.test(u)) {
+        var m = u.match(/^(https?:\/\/)([^\/?#]+)([\s\S]*)$/i);
+        if (!m) return u;
+        var host = String(m[2] || "").toLowerCase().replace(/:\d+$/, "");
+        var sourceHost = "";
+        try {
+            var original = String(config.bookSourceUrl || "").match(/^https?:\/\/([^\/?#]+)/i);
+            if (original) sourceHost = original[1].toLowerCase().replace(/:\d+$/, "");
+        } catch (ignored) {}
+        if (root && (host === sourceHost || PH_isDynamicHost(host))) return root + (m[3] || "/");
+        return u;
+    }
+    if (!root) return u;
+    return root + (u.charAt(0) === "/" ? u : "/" + u);
+}
+
 function PH_requestHtml(url) {
-    url = phAbsUrl(String(url || "").trim());
+    url = PH_resolveUrl(String(url || "").trim());
     if (!/^https?:\/\//i.test(url)) throw "Pornhub：当前没有可用的动态线路";
     var root = phBase();
     var headers = {
@@ -386,7 +407,7 @@ function explore(url, page, sortKey, filters) {
     var root = phBase();
     if (!root) throw "Pornhub：请先在登录面板获取动态线路";
     var raw = String(url || "/recommended");
-    var target = phAbsUrl(raw);
+    var target = PH_resolveUrl(raw);
     if (!/^https?:\/\//i.test(target)) target = root + (raw.charAt(0) === "/" ? raw : "/" + raw);
     if (sortKey) {
         target = target.replace(/([?&])o=[^&#]*/i, "$1").replace(/[?&]$/, "");
