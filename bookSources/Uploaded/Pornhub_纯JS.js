@@ -445,13 +445,59 @@ function getProfileList(url, page, filters, cursor) {
     };
 }
 
+function PH_getProfileAvatar(html) {
+    var sourceHtml = String(html || "");
+
+    function imageUrl(tag) {
+        var keys = ["data-src", "data-original", "data-lazy-src", "src"];
+        for (var i = 0; i < keys.length; i++) {
+            var value = phAttr(tag, keys[i]);
+            if (value && !/^data:image\\//i.test(value) &&
+                !/^(?:javascript|about|blob):/i.test(value)) {
+                return phAbsUrl(value);
+            }
+        }
+
+        var srcset = phAttr(tag, "srcset");
+        if (srcset) {
+            var first = srcset.split(",")[0].trim().split(/\\s+/)[0];
+            if (first && !/^data:image\\//i.test(first)) return phAbsUrl(first);
+        }
+        return "";
+    }
+
+    // 人物主页头像有稳定标识，优先精确匹配，避免误取作品缩略图。
+    var imageTags = sourceHtml.match(/<img\\b[^>]*>/ig) || [];
+    for (var i = 0; i < imageTags.length; i++) {
+        if (String(phAttr(imageTags[i], "id")).toLowerCase() === "getavatar") {
+            var exactAvatar = imageUrl(imageTags[i]);
+            if (exactAvatar) return exactAvatar;
+        }
+    }
+
+    // 兼容没有 getAvatar ID 的旧版页面结构。
+    var avatarBlocks = phBlocks(sourceHtml, "div", "avatarWrapper");
+    for (var j = 0; j < avatarBlocks.length; j++) {
+        var wrapperImages = avatarBlocks[j].match(/<img\\b[^>]*>/ig) || [];
+        for (var k = 0; k < wrapperImages.length; k++) {
+            var wrapperAvatar = imageUrl(wrapperImages[k]);
+            if (wrapperAvatar) return wrapperAvatar;
+        }
+    }
+
+    return "";
+}
+
 function getProfile(profile, profileUrl) {
     var p = profile || {};
     var url = PH_resolveUrl(profileUrl || p.profileUrl || "");
     if (!url) throw "Pornhub：人物主页地址为空";
     var html = PH_requestHtml(url);
     var name = phModelName(html) || String(p.name || "");
-    var avatar = phGetMeta(html, "og:image") || phGetMeta(html, "twitter:image") || phImage(html);
+    var avatar = PH_getProfileAvatar(html) ||
+        phGetMeta(html, "og:image") ||
+        phGetMeta(html, "twitter:image") ||
+        phImage(html);
     var intro = phGetMeta(html, "og:description") ||
         phGetMeta(html, "description") ||
         phClassText(html, "performerDescription") ||
@@ -459,11 +505,15 @@ function getProfile(profile, profileUrl) {
     var countText = phClassText(html, "performerVideosViewsCount") ||
         phClassText(html, "videosNumber");
     var countMatch = String(countText || "").replace(/,/g, "").match(/\d+/);
+    var avatarUrl = phAbsUrl(avatar || p.avatarUrl || "");
+    java.log("[Pornhub人物头像] profile=" + url +
+        " avatar=" + (avatarUrl || "无"));
+
     return {
         sourceProfileId: PH_profileId(url) || p.sourceProfileId || "",
         name: phText(name),
         profileUrl: url,
-        avatarUrl: phAbsUrl(avatar || p.avatarUrl || ""),
+        avatarUrl: avatarUrl,
         intro: phText(intro || p.intro || ""),
         workCount: countMatch ? parseInt(countMatch[0], 10) : null,
         extraInfo: {}
