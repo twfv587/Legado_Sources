@@ -336,7 +336,7 @@ function PH_categoryItems(html) {
 
     var out = [];
     var seen = {};
-    var re = /<a\\b[^>]*>([\\s\\S]*?)<\\/a>/ig;
+    var re = /<a\b[^>]*>([\s\S]*?)<\/a>/ig;
     var m;
 
     while ((m = re.exec(menu)) !== null) {
@@ -346,11 +346,11 @@ function PH_categoryItems(html) {
         var name = phText(m[1]);
 
         if (!href || !name) continue;
-        if (!/(^|\\s)js-menuAnalytics(\\s|$)/i.test(cls)) continue;
+        if (!/(^|\s)js-menuAnalytics(\s|$)/i.test(cls)) continue;
         if (/categoryDefault|catLink/i.test(cls)) continue;
 
         /* 仅收录分类/专题入口，排除“所有分类”总入口 */
-        if (!/^\\/(?:video\\?c=|categories\\/|popularwithwomen(?:[/?#]|$))/i.test(href)) continue;
+        if (!/^\/(?:video\?c=|categories\/|popularwithwomen(?:[/?#]|$))/i.test(href)) continue;
 
         var url = phAbsUrl(href);
         if (!url || seen[url]) continue;
@@ -369,16 +369,16 @@ function PH_categoryItems(html) {
 
 function PH_parseListing(html, url) {
     var u = String(url || "");
-    var path = u.replace(/[?#][\\s\\S]*$/, "");
+    var path = u.replace(/[?#][\s\S]*$/, "");
 
     /* /categories 总览页：把侧边菜单热门分类解析成可点击的发现入口 */
-    if (/\\/categories\\/?$/i.test(path)) {
+    if (/\/categories\/?$/i.test(path)) {
         return PH_toBooks(PH_categoryItems(html), "分类");
     }
-    if (/\\/pornstars(?:\\/|\\?|$)|\\/(?:model|pornstar)\\//i.test(u)) {
+    if (/\/pornstars(?:\/|\?|$)|\/(?:model|pornstar)\//i.test(u)) {
         return PH_toBooks(phModelItems(html), "演员");
     }
-    if (/\\/channels(?:\\/|\\?|$)/i.test(u)) {
+    if (/\/channels(?:\/|\?|$)/i.test(u)) {
         return PH_toBooks(phChannelItems(html), "频道");
     }
     return PH_toBooks(phVideoItems(html), "视频");
