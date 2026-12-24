@@ -30,8 +30,6 @@ var config = {
         { title: "🇨🇳 中文作品", url: ROOT_URL + "/data/clips-search.json?region=zh&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
         { title: "🇯🇵 日韩作品", url: ROOT_URL + "/data/clips-search.json?region=jp-kr&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
         { title: "🌎 欧美作品", url: ROOT_URL + "/data/clips-search.json?region=western&ah_sort=updated", style: { layout_flexGrow: 1, layout_flexBasisPercent: 0.5 } },
-        { title: "─── 作者 ───", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } },
-        { title: "👤 作者目录", url: ROOT_URL + "/creators/", style: { layout_flexGrow: 1, layout_flexBasisPercent: 1 } }
     ],
     lastUpdateTime: Date.now()
 };
