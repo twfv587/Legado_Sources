@@ -316,7 +316,7 @@ function ahSearchAll(resultHtml, url) {
     return out.map(function(c){ return JSON.stringify(c); });
 }
 
-function ahHtmlList(s,url){var html=String(s||'');var u=String(url||'');var isCreatorIndex=/\/creators\/?(?:[?#]|$)/i.test(u);var isCreatorDetail=/\/creator\/[^/?#]+\/?(?:[?#]|$)/i.test(u);var out=[];var re=/<a\b([^>]*)>([\s\S]*?)<\/a>/gi;var m;while((m=re.exec(html))!==null){var attrs=m[1]||'';var body=m[2]||'';var cm=attrs.match(/\bclass\s*=\s*["']([^"']*)["']/i);var hm=attrs.match(/\bhref\s*=\s*["']([^"']+)["']/i);if(!hm)continue;var cls=cm?cm[1]:'';var href=hm[1];var isCreator=/\bcreator-card\b/.test(cls)&&/\/creator\//i.test(href);var isClip=/\bclip-card\b/.test(cls)&&/\/clip\//i.test(href);if(isCreatorIndex&&!isCreator)continue;if(isCreatorDetail&&!isClip)continue;if(!isCreatorIndex&&!isCreatorDetail&&!isClip)continue;var h3=body.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i);var title=ahText(h3?h3[1]:'');if(!title){var altTitle=attrs.match(/\btitle\s*=\s*["']([^"']+)["']/i);title=ahText(altTitle?altTitle[1]:'');}if(!title)continue;var im=body.match(/<img\b[^>]*\b(?:src|data-src)\s*=\s*["']([^"']+)["'][^>]*>/i);var cover=im?im[1]:'';if(!cover){var bg=(attrs+' '+body).match(/background-image\s*:\s*url\(['"]?([^'")]+)['"]?\)/i);if(bg)cover=bg[1];}if(!cover){var sm=body.match(/<source\b[^>]*\bsrcset\s*=\s*["']([^"']+)["']/i);if(sm){cover=sm[1].split(',')[0].trim().split(/\s+/)[0];}}var sm2=href.match(isCreator?/\/creator\/([^/?#]+)/i:/\/clip\/([^/?#]+)/i);var slug=sm2?sm2[1]:'';if(!slug)continue;var fullHref=href;if(/^\//.test(fullHref)){fullHref='https://asmrhoney.com'+fullHref;}var fullCover=cover;if(fullCover&&/^\//.test(fullCover)){fullCover='https://asmrhoney.com'+fullCover;}var c={_type:isCreator?'creator':'htmlclip',slug:slug,href:fullHref,title:title,coverUrl:fullCover,creator:'',tags:[],intro:'',duration:'',language:'',playCount:''};if(isCreator){c.creator=title;var meta=body.match(/<div\b[^>]*class=["'][^"']*clip-meta[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);c.intro=ahText(meta?meta[1]:'');}else{var cr=body.match(/<span\b[^>]*class=["'][^"']*creator-name[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);c.creator=ahText(cr?cr[1]:'');var dt=body.match(/<span\b[^>]*class=["'][^"']*clip-date["'][^>]*>([\s\S]*?)<\/span>/i);var du=body.match(/<span\b[^>]*class=["'][^"']*duration-pill["'][^>]*>([\s\S]*?)<\/span>/i);var pc=body.match(/<span\b[^>]*class=["'][^"']*card-play-number["'][^>]*>([\s\S]*?)<\/span>/i);var date=ahText(dt?dt[1]:'');c.duration=ahText(du?du[1]:'');c.playCount=ahText(pc?pc[1]:'');c._sortDate=date;c.intro=(c.duration?'时长：'+c.duration+'；':'')+(date?'日期：'+date+'；':'')+(c.playCount?'播放量：'+c.playCount:'');var tr=/<span\b([^>]*)>([\s\S]*?)<\/span>/gi;var tm;while((tm=tr.exec(body))!==null){var tg=(tm[1]||'').match(/\bdata-trigger-slug\s*=\s*["']([^"']+)["']/i);if(tg)c.tags.push(tg[1]);}}out.push(c);}if(!isCreatorIndex){out=ahSortClips(out,u);}return out.map(function(c){if(c&&c._sortDate!=null){delete c._sortDate;}return JSON.stringify(c);});}
+function ahHtmlList(s,url){var html=String(s||'');var u=String(url||'');var isCreatorIndex=/\/creators\/?(?:[?#]|$)/i.test(u);var isCreatorDetail=/\/creator\/[^/?#]+\/?(?:[?#]|$)/i.test(u);var out=[];var re=/<a\b([^>]*)>([\s\S]*?)<\/a>/gi;var m;while((m=re.exec(html))!==null){var attrs=m[1]||'';var body=m[2]||'';var cm=attrs.match(/\bclass\s*=\s*["']([^"']*)["']/i);var hm=attrs.match(/\bhref\s*=\s*["']([^"']+)["']/i);if(!hm)continue;var cls=cm?cm[1]:'';var href=hm[1];var isCreator=/\bcreator-card\b/.test(cls)&&/\/creator\//i.test(href);var isClip=/\bclip-card\b/.test(cls)&&/\/clip\//i.test(href);if(isCreatorIndex&&!isCreator)continue;if(isCreatorDetail&&!isClip)continue;if(!isCreatorIndex&&!isCreatorDetail&&!isClip)continue;var h3=body.match(/<h3\b[^>]*>([\s\S]*?)<\/h3>/i);var title=ahText(h3?h3[1]:'');if(!title){var altTitle=attrs.match(/\btitle\s*=\s*["']([^"']+)["']/i);title=ahText(altTitle?altTitle[1]:'');}if(!title)continue;var im=body.match(/<img\b[^>]*\b(?:src|data-src)\s*=\s*["']([^"']+)["'][^>]*>/i);var cover=im?im[1]:'';if(!cover){var bg=(attrs+' '+body).match(/background-image\s*:\s*url\(['"]?([^'")]+)['"]?\)/i);if(bg)cover=bg[1];}if(!cover){var sm=body.match(/<source\b[^>]*\bsrcset\s*=\s*["']([^"']+)["']/i);if(sm){cover=sm[1].split(',')[0].trim().split(/\s+/)[0];}}var sm2=href.match(isCreator?/\/creator\/([^/?#]+)/i:/\/clip\/([^/?#]+)/i);var slug=sm2?sm2[1]:'';if(!slug)continue;var fullHref=href;if(/^\//.test(fullHref)){fullHref='https://asmrhoney.com'+fullHref;}var fullCover=cover;if(fullCover&&/^\//.test(fullCover)){fullCover='https://asmrhoney.com'+fullCover;}var c={_type:isCreator?'creator':'htmlclip',slug:slug,href:fullHref,title:title,coverUrl:fullCover,creator:'',tags:[],intro:'',duration:'',language:'',playCount:''};if(isCreator){c.creator=title;var meta=body.match(/<div\b[^>]*class=["'][^"']*clip-meta[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);c.intro=ahText(meta?meta[1]:'');}else{var cr=body.match(/<span\b[^>]*class=["'][^"']*creator-name[^"']*["'][^>]*>([\s\S]*?)<\/span>/i);c.creator=ahText(cr?cr[1]:'');var dt=body.match(/<span\b[^>]*class=["'][^"']*clip-date["'][^>]*>([\s\S]*?)<\/span>/i);var du=body.match(/<span\b[^>]*class=["'][^"']*duration-pill["'][^>]*>([\s\S]*?)<\/span>/i);var pc=body.match(/<span\b[^>]*class=["'][^"']*card-play-number["'][^>]*>([\s\S]*?)<\/span>/i);var date=ahText(dt?dt[1]:'');c.duration=ahText(du?du[1]:'');c.playCount=ahText(pc?pc[1]:'');c._sortDate=date;c.intro=(c.duration?'时长：'+c.duration+'；':'')+(date?'日期：'+date+'；':'')+(c.playCount?'播放量：'+c.playCount:'');var tr=/<span\b([^>]*)>([\s\S]*?)<\/span>/gi;var tm;while((tm=tr.exec(body))!==null){var tg=(tm[1]||'').match(/\bdata-trigger-slug\s*=\s*["']([^"']+)["']/i);if(tg)c.tags.push(tg[1]);}}out.push(c);}if(!isCreatorIndex){out=ahSortClips(out,u);}return out.map(function(c){return JSON.stringify(c);});}
 function ahAutoList(s,url){return ahList(s,String(url||''));}
 
 function ahRequest(url) {
@@ -598,7 +598,7 @@ function getProfileCapabilities() {
         version: 1,
         capabilities: {
             profileList: true, profileDetail: true, profileWorks: true,
-            profileWorkSorts: false, profileWorkFilters: false
+            profileWorkSorts: true, profileWorkFilters: true
         },
         directories: [
             { id: "creators", title: "全部作者", url: ROOT_URL + "/creators/", itemType: "profile" }
@@ -775,6 +775,39 @@ function getProfile(profile, profileUrl) {
         workCount: count == null && profile ? profile.workCount : count, extraInfo: {}
     };
 }
+function getProfileWorkSorts(profile, profileUrl) {
+    return [
+        { key: "updated", label: "最新发布", default: true },
+        { key: "views", label: "观看次数" },
+        { key: "duration", label: "视频时长" }
+    ];
+}
+function getProfileWorkFilters(profile, profileUrl) {
+    return [
+        { key: "tags", label: "标签（可多选）", type: "multiSelect", values: ["全部"].concat(Object.keys(TAG_MAP)) },
+        { key: "mode", label: "标签匹配", type: "select", values: ["全部符合（AND）", "任意符合（OR）"] }
+    ];
+}
+function ahFilterProfileWorks(items, filters) {
+    var selected = ahFilterValues(filters, "tags");
+    var wanted = [];
+    for (var i = 0; i < selected.length; i++) {
+        var name = String(selected[i] || "").trim();
+        if (!name || name === "全部" || name === "无") continue;
+        if (TAG_MAP[name] && wanted.indexOf(TAG_MAP[name]) < 0) wanted.push(TAG_MAP[name]);
+    }
+    if (!wanted.length) return items;
+    var modeValues = ahFilterValues(filters, "mode");
+    var useOr = modeValues.length && /or|任意/i.test(modeValues[0]);
+    return items.filter(function(item) {
+        var tags = Array.isArray(item.tags) ? item.tags : [];
+        var matched = 0;
+        for (var j = 0; j < wanted.length; j++) {
+            if (tags.indexOf(wanted[j]) >= 0) matched++;
+        }
+        return useOr ? matched > 0 : matched === wanted.length;
+    });
+}
 function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
     var currentPage = Math.max(1, Number(page) || 1);
     var url = ahAbsolute(profileUrl || profile && profile.profileUrl || "");
@@ -782,6 +815,8 @@ function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
     var target = cursor ? ahAbsolute(cursor) : ahPageUrl(url, currentPage);
     var html = ahRequest(target);
     var parsed = ahParseJsonItems(ahHtmlList(html, target));
+    parsed = ahFilterProfileWorks(parsed, filters || {});
+    parsed = ahSortClips(parsed, "https://asmrhoney.com/?ah_sort=" + encodeURIComponent(sortKey || "updated"));
     var items = [];
     var seen = {};
     for (var i = 0; i < parsed.length; i++) {
