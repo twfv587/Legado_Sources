@@ -471,7 +471,10 @@ function PH_getProfileAvatar(html) {
     for (var i = 0; i < imageTags.length; i++) {
         if (String(phAttr(imageTags[i], "id")).toLowerCase() === "getavatar") {
             var exactAvatar = imageUrl(imageTags[i]);
-            if (exactAvatar) return exactAvatar;
+            if (exactAvatar) {
+                java.log("[Pornhub人物头像解析] 命中=getAvatar");
+                return exactAvatar;
+            }
         }
     }
 
@@ -481,7 +484,10 @@ function PH_getProfileAvatar(html) {
         var wrapperImages = avatarBlocks[j].match(/<img\b[^>]*>/ig) || [];
         for (var k = 0; k < wrapperImages.length; k++) {
             var wrapperAvatar = imageUrl(wrapperImages[k]);
-            if (wrapperAvatar) return wrapperAvatar;
+            if (wrapperAvatar) {
+                java.log("[Pornhub人物头像解析] 命中=avatarWrapper img");
+                return wrapperAvatar;
+            }
         }
     }
 
@@ -493,21 +499,37 @@ function getProfile(profile, profileUrl) {
     var url = PH_resolveUrl(profileUrl || p.profileUrl || "");
     if (!url) throw "Pornhub：人物主页地址为空";
     var html = PH_requestHtml(url);
+    var challengeType = PH_challengeType(html);
+    java.log("[Pornhub人物资料请求] profile=" + url +
+        " htmlLength=" + String(html || "").length +
+        " challenge=" + (challengeType || "无"));
+
     var name = phModelName(html) || String(p.name || "");
     var avatar = PH_getProfileAvatar(html) ||
         phGetMeta(html, "og:image") ||
         phGetMeta(html, "twitter:image") ||
         phImage(html);
-    var intro = phGetMeta(html, "og:description") ||
+
+    // 新版人物主页简介位于 readMoreDrawerContentText，而不是 performerDescription。
+    var intro = phClassText(html, "readMoreDrawerContentText") ||
+        phGetMeta(html, "og:description") ||
         phGetMeta(html, "description") ||
         phClassText(html, "performerDescription") ||
         phClassText(html, "description");
+    var introSource = phClassText(html, "readMoreDrawerContentText") ? "readMoreDrawerContentText" :
+        (phGetMeta(html, "og:description") ? "og:description" :
+        (phGetMeta(html, "description") ? "description" :
+        (phClassText(html, "performerDescription") ? "performerDescription" :
+        (phClassText(html, "description") ? "description" : "无"))));
     var countText = phClassText(html, "performerVideosViewsCount") ||
         phClassText(html, "videosNumber");
     var countMatch = String(countText || "").replace(/,/g, "").match(/\d+/);
     var avatarUrl = phAbsUrl(avatar || p.avatarUrl || "");
     java.log("[Pornhub人物头像] profile=" + url +
         " avatar=" + (avatarUrl || "无"));
+    java.log("[Pornhub人物简介] profile=" + url +
+        " source=" + introSource +
+        " introLength=" + String(intro || "").length);
 
     return {
         sourceProfileId: PH_profileId(url) || p.sourceProfileId || "",
