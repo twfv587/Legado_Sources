@@ -27,28 +27,43 @@ var H1_GENRE_MAP={"全部分类":"","里番":"裏番","泡面番":"泡麵番","M
 var H1_SORTS=[{key:"",label:"网站默认",default:true},{key:"最新上市",label:"最新上市"},{key:"最新上傳",label:"最新上传"},{key:"本日排行",label:"本日排行"},{key:"本週排行",label:"本周排行"},{key:"本月排行",label:"本月排行"},{key:"觀看次數",label:"观看次数"},{key:"讚好比例",label:"点赞比例"},{key:"時長最長",label:"时长最长"},{key:"他們在看",label:"他们在看"}];
 function H1ENC(s){return encodeURIComponent(String(s==null?"":s));}
 function H1MAKEURL(genre,tags,sort,page){var p=["query=","type="];if(genre)p.push("genre="+H1ENC(genre));for(var i=0;i<(tags||[]).length;i++)if(tags[i])p.push("tags%5B%5D="+H1ENC(tags[i]));if(sort)p.push("sort="+H1ENC(sort));p.push("page="+(page||"{{page}}"));return H1DOM()+"/search?"+p.join("&");}
-function getExploreCategories(){
- var out=[{title:"🌸 Hanime动漫 · 分类",type:"text",style:{layout_flexBasisPercent:1}}];
- for(var i=0;i<H1_GENRES.length;i++)out.push({title:H1_GENRES[i],url:H1MAKEURL(H1_GENRE_MAP[H1_GENRES[i]]||"",[],"")});
- out.push({title:"🔥 排行榜",type:"text",style:{layout_flexBasisPercent:1}});
- for(var j=1;j<H1_SORTS.length;j++)out.push({title:H1_SORTS[j].label,url:H1MAKEURL("",[],H1_SORTS[j].key)});
+function H1CATEGORYLIST(){
+ var out=[];
+ for(var i=0;i<H1_GENRES.length;i++)out.push({name:H1_GENRES[i],url:"H1CAT:"+H1ENC(H1_GENRE_MAP[H1_GENRES[i]]||"")});
+ for(var j=1;j<H1_SORTS.length;j++)out.push({name:"🔥 "+H1_SORTS[j].label,url:"H1SORT:"+H1ENC(H1_SORTS[j].key)});
+ out.push({name:"⚙️ 高级筛选",url:"H1FILTER"});
  return out;
 }
-function getExploreSorts(url){return H1_SORTS;}
-function getExploreFilters(url){
- var out=[{key:"genre",label:"主分类",type:"select",values:H1_GENRES}];
- for(var i=0;i<H1_GROUPS.length;i++)out.push({key:H1_GROUPS[i].key,label:H1_GROUPS[i].name,type:"multiSelect",values:H1_GROUPS[i].tags});
+function H1FILTERHTML(){
+ var html=[];
+ html.push('<div class="h1-filter"><h2>Hanime 筛选</h2>');
+ html.push('<label>主分类</label><select id="h1genre"><option value="">全部分类</option>');
+ for(var i=1;i<H1_GENRES.length;i++)html.push('<option value="'+H1ENC(H1_GENRE_MAP[H1_GENRES[i]])+'">'+H1_GENRES[i]+'</option>');
+ html.push('</select><label>排序方式</label><select id="h1sort"><option value="">网站默认</option>');
+ for(var j=1;j<H1_SORTS.length;j++)html.push('<option value="'+H1ENC(H1_SORTS[j].key)+'">'+H1_SORTS[j].label+'</option>');
+ html.push('</select>');
+ for(var g=0;g<H1_GROUPS.length;g++){var group=H1_GROUPS[g];html.push('<section><label>'+group.name+'（可多选）</label><select multiple size="5" data-h1group="'+group.key+'">');for(var t=0;t<group.tags.length;t++)html.push('<option value="'+H1ENC(group.tags[t])+'">'+group.tags[t]+'</option>');html.push('</select></section>');}
+ html.push('<div class="h1-actions"><button onclick="h1Apply()">应用筛选</button><button class="secondary" onclick="h1Clear()">清空</button></div></div>');
+ html.push('<style>.h1-filter{padding:16px;color:var(--color-text,inherit);font-size:14px}.h1-filter h2{font-size:20px;margin:4px 0 18px}.h1-filter label{display:block;font-weight:600;margin:14px 0 7px}.h1-filter select{box-sizing:border-box;width:100%;padding:10px;border-radius:9px;border:1px solid var(--color-border,#8886);background:var(--color-card,#8881);color:inherit}.h1-filter section{margin-top:8px}.h1-filter select[multiple]{height:auto;min-height:125px}.h1-actions{display:flex;gap:10px;margin:20px 0}.h1-actions button{flex:1;padding:12px;border:0;border-radius:9px;background:var(--color-primary,#4285f4);color:white;font-weight:600}.h1-actions .secondary{background:var(--color-card,#8883);color:inherit}</style>');
+ html.push('<script>async function h1Apply(){try{var p=[];var g=document.getElementById("h1genre").value;var s=document.getElementById("h1sort").value;if(g)p.push("genre="+g);if(s)p.push("sort="+s);var groups=document.querySelectorAll("[data-h1group]");for(var i=0;i<groups.length;i++){var sel=groups[i];for(var j=0;j<sel.selectedOptions.length;j++)p.push("tags%5B%5D="+sel.selectedOptions[j].value);}await legado.explore("H1FILTER:"+encodeURIComponent(p.join("&")),1);}catch(e){legado.toast("筛选失败："+e,"error");}}async function h1Clear(){var sels=document.querySelectorAll("select[multiple]");for(var i=0;i<sels.length;i++)for(var j=0;j<sels[i].options.length;j++)sels[i].options[j].selected=false;document.getElementById("h1genre").selectedIndex=0;document.getElementById("h1sort").selectedIndex=0;await legado.explore("H1FILTER:",1);}</script>');
+ return {type:"html",title:"Hanime 筛选",html:html.join("")};
+}
+function H1PARSEFILTER(raw){
+ var out={genre:"",sort:"",tags:[]},parts=String(raw||"").split("&");
+ for(var i=0;i<parts.length;i++){var z=parts[i].split("="),k=z[0]||"",v=z.slice(1).join("=")||"";try{v=decodeURIComponent(v);}catch(e){}if(k==="genre")out.genre=v;else if(k==="sort")out.sort=v;else if(k==="tags%5B%5D"||k==="tags[]")out.tags.push(v);}
  return out;
 }
-function H1SELECTED(v){if(v==null||v==="")return[];if(Array.isArray(v))return v;return String(v).split(/[,，]/).map(function(x){return x.trim();}).filter(function(x){return!!x;});}
-function H1EXPLOREURL(url,page,sortKey,filters){
- var base=String(url||H1DOM()+"/search"),f=filters||{},genre="",sort=String(sortKey||""),tags=[];
- var q=base.indexOf("?")>=0?base.substring(base.indexOf("?")+1):"",pairs=q.split("&");
- for(var i=0;i<pairs.length;i++){var z=pairs[i].split("="),k=decodeURIComponent(z[0]||""),v="";try{v=decodeURIComponent((z.slice(1).join("=")||"").replace(/\+/g," "));}catch(e){v=z.slice(1).join("=");}if(k==="genre")genre=v;if(k==="sort"&&!sort)sort=v;if(k==="tags[]")tags.push(v);}
- if(f.genre&&f.genre!=="全部分类")genre=H1_GENRE_MAP[f.genre]||f.genre;
- else if(f.genre==="全部分类")genre="";
- for(var g=0;g<H1_GROUPS.length;g++){var vals=H1SELECTED(f[H1_GROUPS[g].key]);for(var j=0;j<vals.length;j++)if(tags.indexOf(vals[j])<0)tags.push(vals[j]);}
- return H1MAKEURL(genre,tags,sort,Math.max(1,Number(page||1)));
+function explore(page,category){
+ var c=String(category||"");
+ if(c==="GETALL")return H1CATEGORYLIST();
+ if(c==="H1FILTER")return H1FILTERHTML();
+ var genre="",sort="",tags=[];
+ if(c.indexOf("H1FILTER:")===0){var f=H1PARSEFILTER(decodeURIComponent(c.substring(9)));genre=f.genre;sort=f.sort;tags=f.tags;}
+ else if(c.indexOf("H1CAT:")===0){try{genre=decodeURIComponent(c.substring(6));}catch(e){genre=c.substring(6);}}
+ else if(c.indexOf("H1SORT:")===0){try{sort=decodeURIComponent(c.substring(7));}catch(e){sort=c.substring(7);}}
+ else if(c.indexOf("http")===0){var q=c.substring(c.indexOf("?")+1).split("&");for(var i=0;i<q.length;i++){var z=q[i].split("="),k=z[0]||"",v=z.slice(1).join("=")||"";try{v=decodeURIComponent(v);}catch(e){}if(k==="genre")genre=v;else if(k==="sort")sort=v;else if(k==="tags%5B%5D"||k==="tags[]")tags.push(v);}}
+ var u=H1MAKEURL(genre,tags,sort,Math.max(1,Number(page||1)));
+ return H1WORKS(H1REQUEST(u));
 }
 function H1LIST(java,source,result){
  var d=Jsoup.parse(String(result||""),H1DOM()+"/"),out=[],seen={};
@@ -80,7 +95,6 @@ function H1CONTENT(java,source,result,baseUrl){try{var d=Jsoup.parse(String(resu
 function H1REQUEST(url){var h={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36","Referer":H1DOM()+"/"};return String(java.ajax(String(url)+","+JSON.stringify({headers:h}))||"");}
 function H1WORKS(html){var rows=H1LIST(java,source,String(html||"")),out=[];for(var i=0;i<rows.length;i++){var x=rows[i];out.push({name:x.name,bookUrl:x.u,coverUrl:x.cover,author:x.author,intro:(x.views||"")+(x.date?" · "+x.date:""),kind:"",lastChapter:x.du,type:4});}return out;}
 function search(key,page){var u=H1DOM()+"/search?query="+encodeURIComponent(String(key||""))+"&page="+Math.max(1,Number(page||1));return H1WORKS(H1REQUEST(u));}
-function explore(url,page,sortKey,filters){var u=H1EXPLOREURL(url,page,sortKey,filters);return H1WORKS(H1REQUEST(u));}
 function getBookInfo(book){var u=String(book.bookUrl||"");if(u.indexOf("http")!==0)u=H1DOM()+u;var h=H1REQUEST(u),d=H1CUR(java,source,h,u);return{name:d.name||book.name,author:d.author||book.author,coverUrl:d.cover||book.coverUrl,intro:d.introStr||d.desc||book.intro,kind:d.kindStr||"",wordCount:d.durStr||"",latestChapterTitle:d.date||"",tocUrl:u,type:4};}
 function getChapters(book){var u=String(book.bookUrl||"");if(u.indexOf("http")!==0)u=H1DOM()+u;var h=H1REQUEST(u),rows=H1CHAP(java,source,book,h,u),out=[];for(var i=0;i<rows.length;i++)out.push({title:rows[i].n,url:rows[i].u});if(!out.length)out.push({title:"在线播放",url:u});return out;}
 function getContent(chapter,book,nextChapterUrl){var u=String(chapter.url||book.bookUrl||"");if(u.indexOf("http")!==0)u=H1DOM()+u;var h=H1REQUEST(u);return H1CONTENT(java,source,h,u);}
