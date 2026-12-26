@@ -76,9 +76,22 @@ function H1LIST(java,source,result){
   if(stats){var it=stats.select("div.stat-item");if(it.size()>1)views=String(it.get(1).text()||"").trim();}
   seen[u]=1;out.push({name:name,u:u,cover:abs(cover),author:author,date:date,du:du,views:views});
  }
- var cards=d.select("div.video-item-container[title],div.video-item-container");
- for(var i=0;i<cards.size();i++){var c=cards.get(i);add(c.selectFirst("a.video-link,a[href*='watch?v=']"),c);}
- if(!out.length){var as=d.select("a[href*='watch?v=']");for(var j=0;j<as.size();j++){var a=as.get(j),p=a;while(p&&!p.selectFirst("div.home-rows-videos-div"))p=p.parent();add(a,p||a);}}
+ // Hanime 搜索/发现页实际结构：a[href*="watch?v="] > div.home-rows-videos-div
+ var cards=d.select("div.home-rows-videos-div");
+ for(var i=0;i<cards.size();i++){
+  var c=cards.get(i),a=c.parent();
+  if(a&&String(a.tagName()).toLowerCase()==="a"&&String(a.attr("href")||"").indexOf("watch?v=")>=0)add(a,c);
+ }
+ // 兼容旧版 video-item-container 卡片结构
+ if(!out.length){
+  var legacy=d.select("div.video-item-container[title],div.video-item-container");
+  for(var j=0;j<legacy.size();j++){var lc=legacy.get(j);add(lc.selectFirst("a.video-link,a[href*='watch?v=']"),lc);}
+ }
+ // 兜底：直接遍历作品链接，并向上寻找包含标题/封面的卡片节点
+ if(!out.length){
+  var as=d.select("a[href*='watch?v=']");
+  for(var k=0;k<as.size();k++){var la=as.get(k),p=la.selectFirst("div.home-rows-videos-div");add(la,p||la);}
+ }
  return out;
 }
 function H1CUR(java,source,result,baseUrl){var d=Jsoup.parse(String(result));var h3=d.selectFirst("h3#shareBtn-title");var name=h3?h3.text().trim():"";var h4s=d.select("div.video-details-wrapper h4");var author="";for(var i=0;i<h4s.size();i++){var t=h4s.get(i).text().trim();if(t){author=t;break}}if(!author){var vn=d.selectFirst("a#video-artist-name");author=vn?vn.text().trim():""}var tags=[];var tagEls=d.select("div.single-video-tag a");for(var i=0;i<tagEls.size();i++){var tt=tagEls.get(i).text().trim();tt=String(tt).replace(/^#\s*/,"").replace(/\s*\(\d+\)\s*$/,"").trim();if(tt&&tt!=="add"&&tt!=="remove"&&tt!=="new"&&tt!=="edit"&&tt.indexOf(".")<0&&tt.length<20&&tags.indexOf(tt)<0)tags.push(tt)}var desc="";var panel=d.selectFirst("div.video-description-panel");if(panel){var cap=panel.selectFirst("div.video-caption-text");desc=cap?cap.text().trim():""}var views="",date="",vd=d.selectFirst("div.video-details-wrapper.hidden-sm");if(vd){var vt=String(vd.text());var vm=vt.match(/觀看次數：([^\s&]+)/);if(vm)views=vm[1];var dm=vt.match(/(20\d{2}-\d{2}-\d{2})/);if(dm)date=dm[1]}var cover="",pv=d.selectFirst("video#player");if(pv)cover=String(pv.attr("poster"));var durSec="",meta=d.selectFirst("meta[property=og:video:duration]");if(meta)durSec=String(meta.attr("content"));var kindStr=tags.join(","),introStr=desc;if(views)introStr=introStr?(introStr+"\n"+views):views;if(date)introStr=introStr?(introStr+"\n"+date):date;var durStr=durSec?("时长 "+durSec+" 秒"):"",line="";try{line=String(java.get("h1dom")||source.get("h1dom")||"www.hanime1.life")}catch(e){}line=line.replace(/^https?:\/\//i,"").replace(/\/+$/,"");introStr="📡 当前线路: "+line+"\n\n"+String(introStr||"");return{name:name,author:author,tags:tags,desc:desc,views:views,date:date,cover:cover,durSec:durSec,kindStr:kindStr,introStr:introStr,durStr:durStr};}
