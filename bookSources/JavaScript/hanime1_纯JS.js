@@ -65,10 +65,11 @@ function H1LIST(java,source,result){
   if(!name&&card)name=String(card.attr("title")||"").trim();
   if(!name)name=String(a.attr("title")||"").trim();
   if(!name)return;
-  var img=card?card.selectFirst("img.main-thumb,img[data-src],img[data-original],img[data-lazy-src],img[data-original-src],img"):null;
-  var cover=img?String(img.attr("data-src")||img.attr("data-original")||img.attr("data-lazy-src")||img.attr("data-original-src")||img.attr("data-url")||img.attr("src")||""):"";
-  if(!cover&&img){var srcset=String(img.attr("data-srcset")||img.attr("srcset")||"");if(srcset){cover=srcset.split(",")[0].trim().split(/\\s+/)[0];}}
-  if(!cover&&card){var style=String(card.attr("style")||"");var bg=style.match(/background-image\\s*:\\s*url\\(['"]?([^'")]+)['"]?\\)/i);if(bg)cover=bg[1];}
+  // 与传统 hanime1.json 保持一致：优先读取作品卡片图片的 src。
+  // 旧卡片使用 img.main-thumb；当前 home-rows 卡片则从作品链接内部取第一个 img。
+  var img=card?card.selectFirst("img.main-thumb"):null;
+  if(!img&&a)img=a.selectFirst("img");
+  var cover=img?String(img.attr("src")||""):"";
   var durNode=card?card.selectFirst("div.duration,.duration"):null,du=durNode?String(durNode.text()||"").trim():"";
   var sub=card?card.selectFirst("div.subtitle,.subtitle"):null,author="",date="";
   if(sub){var aa=sub.selectFirst("a");author=aa?String(aa.text()||"").trim():"";var st=sub.selectFirst("span.subtitle-time");date=st?String(st.text()||"").trim():"";}
