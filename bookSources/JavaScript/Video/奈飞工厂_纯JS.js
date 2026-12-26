@@ -1,0 +1,32 @@
+/**
+ * 奈飞工厂纯 JavaScript 单文件书源
+ * 保留站内搜索、电影/剧集/漫剧/综艺/纪录片发现、组合筛选、详情、选集和播放器解码。
+ * 原 JSON 文件保持不变。
+ */
+var ROOT="https://www.netflixgc.com";
+var UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36";
+var CHANNELS=[{name:"电影",id:1},{name:"电视剧",id:2},{name:"漫剧",id:3},{name:"综艺",id:23},{name:"纪录片",id:24}];
+var config={bookSourceUrl:ROOT,bookSourceName:"奈飞工厂（纯JS）",bookSourceType:4,bookSourceGroup:"视频/纯JS",bookSourceComment:"由奈飞工厂.json转换；保留搜索、频道发现、组合筛选、详情、选集与播放器地址解码。",header:JSON.stringify({"User-Agent":UA}),enabledCookieJar:true,enabledExplore:true,respondTime:180000,exploreUrl:[
+ {title:"电影",url:ROOT+"/vodshow/1--------.html"},
+ {title:"电视剧",url:ROOT+"/vodshow/2--------.html"},
+ {title:"漫剧",url:ROOT+"/vodshow/3--------.html"},
+ {title:"综艺",url:ROOT+"/vodshow/23--------.html"},
+ {title:"纪录片",url:ROOT+"/vodshow/24--------.html"}
+]};
+var Jsoup=org.jsoup.Jsoup;
+var CLASSES=["全部","喜剧","爱情","恐怖","动作","科幻","剧情","犯罪","奇幻","悬疑","惊悚","家庭","冒险","同性","运动","战争","灾难","NETFLIX","HBO","BBC ONE","HULU","APPLE TV","FOX"];
+var AREAS=["全部","中国","大陆","香港","台湾","美国","韩国","日本","泰国","新加坡","马来西亚","印度","英国","法国","瑞典","瑞士","乌克兰","加拿大","西班牙","俄罗斯","其它"];
+var YEARS=["全部","2026","2025","2024","2023","2022","2021","2020","2019","2018","2017","2016","2015","2014","2013","2012","2011","2010","2009","2008","2007","2006","2005","2004","2003","2002","2001","2000","其它"];
+var LANGS=["全部","中文","国语","粤语","闽南语","英语","日语","韩语","法语","俄语","德语","泰语","瑞典语","印度语","其它"];
+function req(u){return String(java.ajax(String(u)+","+JSON.stringify({headers:{"User-Agent":UA,"Referer":ROOT+"/"}}))||"");}
+function abs(u){u=String(u||"").trim();if(!u)return"";if(/^https?:\/\//i.test(u))return u;if(u.indexOf("//")===0)return"https:"+u;if(u.charAt(0)==="/")return ROOT+u;return ROOT+"/"+u;}
+function txt(n){return n?String(n.text()||"").trim():"";}
+function attr(n,s,a){var e=n.selectFirst(s);return e?String(e.attr(a)||"").trim():"";}
+function parseHtml(html,url){var d=Jsoup.parse(String(html||""),url),nodes=d.select(".search-list .flex.rel.overflow"),out=[],seen={};for(var i=0;i<nodes.size();i++){var n=nodes.get(i),a=n.selectFirst("a[href*='/voddetail/']");if(!a)continue;var link=abs(a.attr("href")),name=txt(n.selectFirst("h3.slide-info-title"))||txt(a);if(!name||seen[link])continue;seen[link]=1;var cover=attr(n,"img","data-src"),author=txt(n.selectFirst(".slide-info:contains(演员) a")),kind=txt(n.selectFirst(".slide-info:contains(类型) a")),last=txt(n.selectFirst(".slide-info-remarks"));out.push({name:name,author:author,bookUrl:link,coverUrl:cover,kind:kind,lastChapter:last,type:4});}return out;}
+function parseJsonList(raw){var o=null;try{o=JSON.parse(raw);}catch(e){}var arr=o&&o.list?o.list:[];var out=[];for(var i=0;i<arr.length;i++){var x=arr[i]||{},cover=String(x.vod_pic||"").replace(/^(?!https?:\/\/image\.baidu\.com\/).*?(\/upload\/vod\/[A-Za-z0-9_./-]+?\.(?:jpg|jpeg|png|webp|gif)).*$/,"https://fffgood.com$1");out.push({name:x.vod_name,author:x.vod_actor,bookUrl:abs(x.url),coverUrl:cover,kind:String(x.vod_tag||"").replace(/<[^>]+>/g,""),intro:x.vod_blurb,lastChapter:x.vod_remarks,type:4});}return out;}
+function search(key,page){var u=ROOT+"/vodsearch/-------------.html?wd="+encodeURIComponent(String(key||""));return parseHtml(req(u),u);}
+function getExploreFilters(url){return[{key:"class",label:"类型",type:"select",values:CLASSES},{key:"area",label:"地区",type:"select",values:AREAS},{key:"year",label:"年份",type:"select",values:YEARS},{key:"lang",label:"语言",type:"select",values:LANGS},{key:"sort",label:"排序",type:"select",values:["按最新","按最热","按评分"]}];}
+function explore(url,page,sortKey,filters){var m=String(url||"").match(/vodshow\/(\d+)/),cid=m?m[1]:"1",f=filters||{},conv=function(x){return !x||x==="全部"?"":encodeURIComponent(x);},sort=f.sort==="按最热"?"hits":f.sort==="按评分"?"score":"time";var u=ROOT+"/vodshow/"+cid+"-"+conv(f.area)+"-"+sort+"-"+conv(f["class"])+"-"+conv(f.lang)+"------"+Math.max(1,Number(page||1))+"---"+conv(f.year)+".html";return parseHtml(req(u),u);}
+function getBookInfo(book){var u=String(book.bookUrl||""),h=req(u),d=Jsoup.parse(h,u),name=(h.match(/property="og:novel:book_name" content="([^"]*)"/)||[])[1]||txt(d.selectFirst("h3.slide-info-title"))||book.name||"",author=(h.match(/property="og:novel:author" content="([^"]*)"/)||[])[1]||txt(d.selectFirst(".slide-info:contains(演员) a")),cover=attr(d,".detail-pic img","data-src")||attr(d,"meta[property='og:image']","content"),intro=(h.match(/property="og:description" content="([^"]*)"/)||[])[1]||txt(d.selectFirst("#height_limit"))||txt(d.selectFirst(".text.cor3")),kind=(h.match(/property="og:novel:category" content="([^"]*)"/)||[])[1]||txt(d.selectFirst(".slide-info:contains(类型) a")),last=(h.match(/property="og:novel:latest_chapter_name" content="([^"]*)"/)||[])[1]||txt(d.selectFirst(".slide-info-remarks"));return{name:name,author:author,coverUrl:abs(cover),intro:intro,kind:kind,lastChapterTitle:last,tocUrl:u,type:4};}
+function getChapters(book){var u=String(book.bookUrl||""),d=Jsoup.parse(req(u),u),links=d.select(".anthology-list-play li a"),out=[];for(var i=0;i<links.size();i++)out.push({title:txt(links.get(i)),url:abs(links.get(i).attr("href"))});if(!out.length)out.push({title:"在线播放",url:u});return out;}
+function getContent(chapter,book,nextChapterUrl){var u=String(chapter.url||book.bookUrl||""),h=req(u),p=h.indexOf("var player_aaaa=");if(p<0)return"";var st=h.indexOf("{",p),depth=0,quote=false,esc=false,end=-1;for(var i=st;i<h.length;i++){var c=h.charAt(i);if(quote){if(esc)esc=false;else if(c==="\\")esc=true;else if(c==='"')quote=false;}else{if(c==='"')quote=true;else if(c==="{")depth++;else if(c==="}"){depth--;if(depth===0){end=i;break;}}}}if(end<0)return"";var data;try{data=JSON.parse(h.substring(st,end+1));}catch(e){return"";}var url=String(data.url||""),enc=Number(data.encrypt||0);function b64(s){var chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",out="",i=0;while(i+1<s.length){var a=chars.indexOf(s.charAt(i++)),b=chars.indexOf(s.charAt(i++)),c=i<s.length?chars.indexOf(s.charAt(i++)):-1,d=i<s.length?chars.indexOf(s.charAt(i++)):-1,v=(a<<18)|(b<<12)|((c<0?0:c)<<6)|(d<0?0:d);out+=String.fromCharCode(v>>>16&255);if(c>=0)out+=String.fromCharCode(v>>>8&255);if(d>=0)out+=String.fromCharCode(v&255);}return out;}if(enc===2){try{url=decodeURIComponent(b64(url));}catch(e){url=b64(url);}}else if(enc===1){try{url=decodeURIComponent(url);}catch(e){}}return url.replace(/\\\//g,"/");}
