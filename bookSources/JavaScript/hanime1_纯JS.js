@@ -1,11 +1,11 @@
 /**
  * hanime1 纯 JavaScript 单文件书源
- * 完整迁移原 JSON 的发现分类、排行榜、主分类、六组标签筛选、搜索及分页列表。
+ * 按发现页 explore(page, category) 接口实现分类、排行榜及七组标签筛选。
  * 详情、播放列表、画质解析和线路变量沿用原源 H1 系列解析逻辑。
  */
 var config={
  bookSourceUrl:"https://www.hanime1.life",bookSourceName:"hanime1（纯JS）",bookSourceType:4,
- bookSourceGroup:"视频/纯JS",bookSourceComment:"按原 hanime1.json 完整恢复发现分类、排行榜、主分类及六组标签筛选。",
+ bookSourceGroup:"视频/纯JS",bookSourceComment:"按发现页标准接口恢复分类、排行榜、主分类及七组标签筛选。",
  header:JSON.stringify({"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36","Referer":"https://www.hanime1.life/"}),
  enabledCookieJar:true,enabledExplore:true,respondTime:180000,exploreUrl:[]
 };
