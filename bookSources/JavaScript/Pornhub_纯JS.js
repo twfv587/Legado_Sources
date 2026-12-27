@@ -1,7 +1,7 @@
 /**
  * Pornhub 纯 JavaScript 单文件书源
  * 已迁移动态线路、搜索、发现、详情、目录和多清晰度播放；演员目录已接入 legado.profile v1 独立人物模型。
- * 演员列表、人物资料和人物作品使用独立 Profile 接口；演员/频道目录单次最多聚合 10 页；热门分类从 /categories 页面侧边菜单解析；搜索收藏和完整发现页交互仍待后续迁移。
+ * 演员与频道列表、人物资料和人物作品统一使用 legado.profile v1；频道作为人物实体呈现；演员/频道目录单次最多聚合 10 页；热门分类从 /categories 页面侧边菜单解析；搜索收藏和完整发现页交互仍待后续迁移。
  * 原 Pornhub.json 保留不动；本文件初始禁用，避免误替换正式源。
  */
 var config = {
@@ -375,7 +375,7 @@ function PH_parseListing(html, url) {
 
 /* ==========================================================
  * Pornhub 人物能力（legado.profile v1）
- * 演员是独立 Profile，不包装成 SearchBook。
+ * 演员与频道统一作为独立 Profile，不包装成 SearchBook。
  * ========================================================== */
 function getProfileCapabilities() {
     return {
@@ -436,12 +436,18 @@ function getProfileList(url, page, filters, cursor) {
     for (var i = 0; i < raw.length; i++) {
         var x = raw[i] || {};
         if (!x.name || !x.url) continue;
+        var channelStats = x.stats || {};
+        var channelIntro = [
+            channelStats.subscribe ? String(channelStats.subscribe) + " 订阅者" : "",
+            channelStats.videos ? String(channelStats.videos) + " 视频" : "",
+            channelStats.views ? String(channelStats.views) + " 播放量" : ""
+        ].filter(function(v) { return !!v; }).join(" · ");
         items.push({
             sourceProfileId: PH_profileId(x.url),
             name: String(x.name),
             profileUrl: PH_resolveUrl(x.url),
             avatarUrl: phAbsUrl(x.cover || ""),
-            intro: String(x.intro || "")
+            intro: String(x.intro || channelIntro)
         });
     }
 
