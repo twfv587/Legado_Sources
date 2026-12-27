@@ -260,7 +260,10 @@ function PH_requestHtml(url) {
     var html = "";
     var code = 0;
     try {
-        var response = java.get(url, headers);
+        // Rhino/HtmlUnit 的字符串拼接可能产生 ConsString；Java 桥接参数必须显式转为原生 JavaScript String。
+        var requestUrl = String(url);
+        var requestHeaders = JSON.parse(JSON.stringify(headers));
+        var response = java.get(requestUrl, requestHeaders);
         html = PH_readBody(response);
         try {
             if (response && typeof response.statusCode === "function") code = parseInt(response.statusCode(),10) || 0;
