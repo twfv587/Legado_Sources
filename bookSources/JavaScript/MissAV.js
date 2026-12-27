@@ -741,6 +741,25 @@ function getBookInfo(book) {
         return textOf(field).replace(/[：:]/g, "").trim();
     }
 
+    function addKindTag(label, href, fieldType, pathPattern) {
+        var tagPath = pathOf(href);
+        if (!pathPattern.test(tagPath)) {
+            genreDiagnostics.push(fieldType + ":" + label + " => " + tagPath);
+            return 0;
+        }
+        var key = tagPath.toLowerCase();
+        if (seenGenreUrls[key]) return 0;
+        seenGenreUrls[key] = true;
+        var value = fieldType ? fieldType + ":" + label : label;
+        if (genreNames.indexOf(value) < 0) {
+            genreNames.push(value);
+            profileVariables["genreUrl:" + value] = href;
+            selectedGenreLinks.push(value + " => " + tagPath);
+            return 1;
+        }
+        return 0;
+    }
+
     function collectRowLinks(row, fieldType) {
         if (!row) return 0;
         var links = row.select("a[href]");
@@ -751,8 +770,14 @@ function getBookInfo(book) {
             var href = absoluteUrl(link.attr("href"));
             if (!label || !href || !isSameSite(href)) continue;
 
+            var linkPath = pathOf(href);
             if (fieldType === "actor") {
-                actorCandidates.push(pathOf(href) + " => " + label);
+                // 演员只接受 actresses 专属路由，避免把其他人物链接误识别为女优。
+                if (!/\\/(?:dm\\d+\\/)?(?:cn\\/)?actresses\\/[^/]+\\/?$/i.test(linkPath)) {
+                    actorRejected.push(label + " => " + linkPath);
+                    continue;
+                }
+                actorCandidates.push(linkPath + " => " + label);
                 if (actorNames.indexOf(label) >= 0) continue;
                 actorNames.push(label);
                 profileVariables["profileUrl:" + label] = href;
@@ -761,21 +786,21 @@ function getBookInfo(book) {
                 continue;
             }
 
-            var genrePath = pathOf(href);
-            // “类型”字段中的链接就是网站给出的真实分类入口。
-            // 同时兼容 /cn/uncensored-leak 和 /dm数字/cn/genres/xxx。
-            if (!/^\/(?:dm\d+\/)?(?:cn\/)?(?:genres\/[^/]+|[^/]+)\/?$/i.test(genrePath)) {
-                genreDiagnostics.push(label + " => " + genrePath);
-                continue;
-            }
-            var key = genrePath.toLowerCase();
-            if (seenGenreUrls[key]) continue;
-            seenGenreUrls[key] = true;
-            if (genreNames.indexOf(label) < 0) {
-                genreNames.push(label);
-                profileVariables["genreUrl:" + label] = href;
-                selectedGenreLinks.push(label + " => " + genrePath);
-                added++;
+            if (fieldType === "genre") {
+                // 类型字段只接受 genres 路由，以及网站明确使用的直连分类路径。
+                if (/\\/(?:dm\\d+\\/)?(?:cn\\/)?genres\\/[^/]+\\/?$/i.test(linkPath)) {
+                    added += addKindTag(label, href, "", /^\\/(?:dm\\d+\\/)?(?:cn\\/)?genres\\/[^/]+\\/?$/i);
+                } else if (/\\/(?:cn\\/)?(?:chinese-subtitle|uncensored-leak|uncensored)\\/?$/i.test(linkPath)) {
+                    added += addKindTag(label, href, "", /^\\/(?:cn\\/)?(?:chinese-subtitle|uncensored-leak|uncensored)\\/?$/i);
+                } else {
+                    genreDiagnostics.push(label + " => " + linkPath);
+                }
+            } else if (fieldType === "发行商") {
+                added += addKindTag(label, href, "发行商", /^\\/(?:dm\\d+\\/)?(?:cn\\/)?makers\\/[^/]+\\/?$/i);
+            } else if (fieldType === "导演") {
+                added += addKindTag(label, href, "导演", /^\\/(?:dm\\d+\\/)?(?:cn\\/)?directors\\/[^/]+\\/?$/i);
+            } else if (fieldType === "标签") {
+                added += addKindTag(label, href, "标签", /^\\/(?:dm\\d+\\/)?(?:cn\\/)?labels\\/[^/]+\\/?$/i);
             }
         }
         return added;
@@ -789,6 +814,12 @@ function getBookInfo(book) {
         } else if (fieldName === "类型" || fieldName === "類型") {
             typeLabelCount++;
             collectRowLinks(row, "genre");
+        } else if (fieldName === "发行商" || fieldName === "發行商") {
+            collectRowLinks(row, "发行商");
+        } else if (fieldName === "导演" || fieldName === "導演") {
+            collectRowLinks(row, "导演");
+        } else if (fieldName === "标签" || fieldName === "標籤") {
+            collectRowLinks(row, "标签");
         }
     }
     if (author) profileVariables.profileUrl = profileVariables["profileUrl:" + author];
