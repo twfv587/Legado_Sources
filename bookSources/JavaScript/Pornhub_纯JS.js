@@ -561,6 +561,14 @@ function getProfile(profile, profileUrl) {
 }
 
 function getProfileWorkSorts(profile, profileUrl) {
+    var url = PH_resolveUrl(profileUrl || (profile && profile.profileUrl) || "");
+    if (/\/channels\/[^\/?#]+/i.test(url)) {
+        return [
+            {key: "ra", label: "最高分"},
+            {key: "da", label: "最新", default: true},
+            {key: "vi", label: "最多次观看"}
+        ];
+    }
     return [
         {key: "", label: "最新", default: true},
         {key: "mv", label: "最多次观看"},
@@ -582,9 +590,11 @@ function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
 
     /* 清除游标中可能残留的旧排序，再按当前选择追加排序。 */
     target = target.replace(/([?&])o=[^&#]*/i, "$1").replace(/[?&]$/, "");
-    if (sortKey) {
+    var isChannelProfile = /\/channels\/[^\/?#]+/i.test(resolvedProfileUrl);
+    var effectiveSortKey = sortKey || (isChannelProfile ? "da" : "");
+    if (effectiveSortKey) {
         target += (target.indexOf("?") >= 0 ? "&" : "?") +
-            "o=" + encodeURIComponent(String(sortKey));
+            "o=" + encodeURIComponent(String(effectiveSortKey));
     }
 
     var html = PH_requestHtml(target);
