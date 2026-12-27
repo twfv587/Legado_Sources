@@ -801,18 +801,24 @@ function getBookInfo(book) {
         if (metaDescription) description = String(metaDescription.attr("content") || "");
     }
 
-    // kind 保留列表原有分类，再合并详情页提取的类型；女优只进入 author。
+    // kind 按 App 3.6.5 约定输出：演员声明与普通标签用竖线分隔。
+    // author 仍保留第一位演员，兼容标题区原有作者入口；全部演员由 kind 演员芯片展示。
     var kindNames = [];
     var existingKind = String(book.kind || "").trim();
     if (existingKind) {
         var oldKinds = existingKind.split(/[,，、]/);
         for (var ok = 0; ok < oldKinds.length; ok++) {
             var oldKind = oldKinds[ok].trim();
-            if (oldKind && kindNames.indexOf(oldKind) < 0) kindNames.push(oldKind);
+            if (oldKind && !/^(演员|女优|Actor)\s*[：:]/i.test(oldKind) &&
+                kindNames.indexOf(oldKind) < 0) kindNames.push(oldKind);
         }
     }
     for (var kindIndex = 0; kindIndex < genreNames.length; kindIndex++) {
         if (kindNames.indexOf(genreNames[kindIndex]) < 0) kindNames.push(genreNames[kindIndex]);
+    }
+    var kindValue = kindNames.join(", ");
+    if (actorNames.length) {
+        kindValue = "演员:" + actorNames.join(",") + (kindValue ? "|" + kindValue : "");
     }
 
     try {
@@ -843,7 +849,7 @@ function getBookInfo(book) {
     return {
         name: title || String(book.name || ""),
         author: author,
-        kind: kindNames.join(", "),
+        kind: kindValue,
         intro: description,
         coverUrl: cover,
         tocUrl: absoluteUrl(url),
