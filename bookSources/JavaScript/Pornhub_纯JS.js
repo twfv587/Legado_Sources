@@ -53,7 +53,7 @@ var config = {
       }
     },
     {
-      "title": "📺 频道列表",
+      "title": "👤 人物列表",
       "url": "/channels?o=rk",
       "style": {
         "layout_flexGrow": 1,
@@ -368,9 +368,8 @@ function PH_parseListing(html, url) {
     }
     /* 演员目录由 legado.profile v1 的 getProfileList() 独立提供。 */
     if (/\/pornstars(?:\/|\?|$)|\/(?:model|pornstar)\//i.test(u)) return [];
-    if (/\/channels(?:\/|\?|$)/i.test(u)) {
-        return PH_toBooks(phChannelItems(html), "频道");
-    }
+    /* 频道统一由 legado.profile v1 作为人物实体提供，不再输出为 SearchBook。 */
+    if (/\/channels(?:\/|\?|$)/i.test(u)) return [];
     return PH_toBooks(phVideoItems(html), "视频");
 }
 
@@ -396,6 +395,13 @@ function getProfileCapabilities() {
                 url: "/pornstars",
                 itemType: "profile",
                 filters: getExploreFilters("/pornstars")
+            },
+            {
+                id: "channels",
+                title: "人物列表",
+                url: "/channels?o=rk",
+                itemType: "profile",
+                filters: []
             }
         ]
     };
@@ -403,6 +409,8 @@ function getProfileCapabilities() {
 
 function PH_profileId(url) {
     var u = String(url || "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+    var channel = u.match(/\/channels\/([^\/]+)$/i);
+    if (channel) return "channel:" + decodeURIComponent(channel[1]);
     var m = u.match(/\/(?:model|pornstar)\/([^\/]+)$/i);
     return m ? decodeURIComponent(m[1]) : "";
 }
@@ -421,7 +429,8 @@ function getProfileList(url, page, filters, cursor) {
     }
     target = PH_pageUrl(target, currentPage);
     var html = PH_requestHtml(target);
-    var raw = phModelItems(html);
+    var isChannelDirectory = /\/channels(?:\/|\?|$)/i.test(target);
+    var raw = isChannelDirectory ? phChannelItems(html) : phModelItems(html);
     var items = [];
 
     for (var i = 0; i < raw.length; i++) {
@@ -504,14 +513,16 @@ function getProfile(profile, profileUrl) {
         " htmlLength=" + String(html || "").length +
         " challenge=" + (challengeType || "无"));
 
-    var name = phModelName(html) || String(p.name || "");
-    var avatar = PH_getProfileAvatar(html) ||
+    var isChannel = /\/channels\/[^\/?#]+/i.test(url);
+    var name = (isChannel ? phChannelName(html) : phModelName(html)) || String(p.name || "");
+    var avatar = (isChannel ? phChannelCover(html) : PH_getProfileAvatar(html)) ||
         phGetMeta(html, "og:image") ||
         phGetMeta(html, "twitter:image") ||
         phImage(html);
 
     // 新版人物主页简介位于 readMoreDrawerContentText，而不是 performerDescription。
-    var intro = phClassText(html, "readMoreDrawerContentText") ||
+    var intro = (isChannel ? (phClassText(html, "channelDescription") || phClassText(html, "description")) : "") ||
+        phClassText(html, "readMoreDrawerContentText") ||
         phGetMeta(html, "og:description") ||
         phGetMeta(html, "description") ||
         phClassText(html, "performerDescription") ||
@@ -521,7 +532,8 @@ function getProfile(profile, profileUrl) {
         (phGetMeta(html, "description") ? "description" :
         (phClassText(html, "performerDescription") ? "performerDescription" :
         (phClassText(html, "description") ? "description" : "无"))));
-    var countText = phClassText(html, "performerVideosViewsCount") ||
+    var countText = (isChannel ? (phClassText(html, "videosNumber") || phClassText(html, "videoCount")) : "") ||
+        phClassText(html, "performerVideosViewsCount") ||
         phClassText(html, "videosNumber");
     var countMatch = String(countText || "").replace(/,/g, "").match(/\d+/);
     var avatarUrl = phAbsUrl(avatar || p.avatarUrl || "");
@@ -553,7 +565,10 @@ function getProfileWorkSorts(profile, profileUrl) {
 
 function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
     var currentPage = Math.max(1, parseInt(page || 1, 10) || 1);
-    var base = phGetModelVideosUrl(profileUrl || (profile && profile.profileUrl) || "");
+    var resolvedProfileUrl = PH_resolveUrl(profileUrl || (profile && profile.profileUrl) || "");
+    var base = /\/channels\/[^\/?#]+$/i.test(resolvedProfileUrl)
+        ? resolvedProfileUrl.replace(/\/+$/, "") + "/videos"
+        : phGetModelVideosUrl(resolvedProfileUrl);
     if (!base) throw "Pornhub：无法确定人物作品地址";
 
     /* 翻页优先沿用游标；排序参数统一由 sortKey 管理。 */
@@ -665,7 +680,7 @@ function explore(url, page, sortKey, filters) {
 
 /* ==========================================================
  * 第二阶段：作品详情、目录与多清晰度播放
- * 演员/频道继续沿用原书源的虚拟作品入口，不伪装成 Profile。
+ * 演员与频道统一使用 legado.profile v1；频道作为人物实体呈现。
  * ========================================================== */
 
 function PH_profileOrChannelName(html, url) {
