@@ -399,9 +399,9 @@ function getProfileCapabilities() {
             {
                 id: "channels",
                 title: "人物列表",
-                url: "/channels?o=rk",
+                url: "/channels",
                 itemType: "profile",
-                filters: []
+                filters: getProfileFilters("/channels")
             }
         ]
     };
@@ -419,17 +419,17 @@ function getProfileList(url, page, filters, cursor) {
     var currentPage = Math.max(1, parseInt(page || 1, 10) || 1);
     var base = PH_resolveUrl(url || "/pornstars");
     var target = cursor ? PH_resolveUrl(cursor) : base;
+    var isChannelDirectory = /\/channels(?:\/|\?|$)/i.test(target);
 
     /* 首次请求拼接筛选；翻页沿用 nextPageUrl，避免重复追加参数。 */
     if (!cursor) {
-        var params = PH_filterParams(filters || {});
+        var params = PH_filterParams(filters || {}, isChannelDirectory);
         if (params.length) {
             target += (target.indexOf("?") >= 0 ? "&" : "?") + params.join("&");
         }
     }
     target = PH_pageUrl(target, currentPage);
     var html = PH_requestHtml(target);
-    var isChannelDirectory = /\/channels(?:\/|\?|$)/i.test(target);
     var raw = isChannelDirectory ? phChannelItems(html) : phModelItems(html);
     var items = [];
 
@@ -644,7 +644,14 @@ function getExploreFilters(url) {
     ];
 }
 
-function PH_filterParams(filters) {
+function getProfileFilters(url) {
+    if (!/\/channels(?:\/|\?|$)/i.test(String(url || ""))) return [];
+    return [
+        {key:"channelOrder",label:"排序",type:"single",values:["所有频道","最受欢迎","热门","最新","A-Z"]}
+    ];
+}
+
+function PH_filterParams(filters, isChannelDirectory) {
     var f = filters || {};
     var out = [];
     var typeMap = {"色情明星":"pornstar","素人模特":"amateur"};
@@ -663,6 +670,14 @@ function PH_filterParams(filters) {
     v = val("piercings"); if (v && v !== "全部") out.push("piercings=" + encodeURIComponent(piercingMap[v] || v));
     v = val("cup"); if (v && v !== "全部") out.push("cup=" + encodeURIComponent(v.toLowerCase()));
     v = val("breasttype"); if (v && v !== "全部") out.push("breasttype=" + encodeURIComponent(v.toLowerCase()));
+
+    if (isChannelDirectory) {
+        var channelOrderMap = {"所有频道":"", "最受欢迎":"rk", "热门":"tr", "最新":"mr", "A-Z":"al"};
+        var channelOrder = val("channelOrder");
+        var orderValue = channelOrder ? channelOrderMap[channelOrder] : "rk";
+        if (typeof orderValue === "undefined") orderValue = channelOrder;
+        if (orderValue) out.push("o=" + encodeURIComponent(orderValue));
+    }
     return out;
 }
 
