@@ -16,9 +16,9 @@ var ROOT_URL = "https://www.missav09.com";
 
 var config = {
     bookSourceUrl: "https://www.missav09.com/",
-    bookSourceName: "MissAV 纯JS人物能力测试",
+    bookSourceName: "MissAV",
     bookSourceType: 4,
-    bookSourceGroup: "视频/纯JS测试",
+    bookSourceGroup: "视频",
     bookSourceComment: "独立纯JS测试源；用于验证 App 的 legado.profile v1 人物能力。",
     header: JSON.stringify({
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -30,7 +30,7 @@ var config = {
     enabledExplore: true,
     // 发现分类完全由网站菜单动态解析；此测试源不再维护重复的静态分类表。
     exploreUrl: [],
-    lastUpdateTime: Date.now()
+    lastUpdateTime: 1798237199546
 };
 
 var Jsoup = org.jsoup.Jsoup;
@@ -74,9 +74,32 @@ function attrOf(element, names) {
 
 function pageUrl(url, page) {
     var value = absoluteUrl(url);
-    value = value.replace(/([?&])page=\d+/i, "$1").replace(/[?&]$/, "");
-    if (Number(page) > 1) value += (value.indexOf("?") >= 0 ? "&" : "?") + "page=" + Number(page);
-    return value;
+    var hash = "";
+    var hashIndex = value.indexOf("#");
+    if (hashIndex >= 0) {
+        hash = value.substring(hashIndex);
+        value = value.substring(0, hashIndex);
+    }
+
+    var queryIndex = value.indexOf("?");
+    var path = queryIndex >= 0 ? value.substring(0, queryIndex) : value;
+    var query = queryIndex >= 0 ? value.substring(queryIndex + 1) : "";
+    var params = query ? query.split("&") : [];
+    var kept = [];
+    for (var i = 0; i < params.length; i++) {
+        var param = params[i];
+        if (!param) continue;
+        var equalIndex = param.indexOf("=");
+        var key = equalIndex >= 0 ? param.substring(0, equalIndex) : param;
+        var decodedKey = key;
+        try { decodedKey = decodeURIComponent(key.replace(/\+/g, " ")); } catch (ignored) {}
+        if (String(decodedKey).toLowerCase() === "page") continue;
+        kept.push(param);
+    }
+
+    var pageValue = parseInt(page, 10);
+    if (pageValue > 1) kept.push("page=" + pageValue);
+    return path + (kept.length ? "?" + kept.join("&") : "") + hash;
 }
 
 function pageNumber(url, fallback) {
@@ -85,14 +108,31 @@ function pageNumber(url, fallback) {
 }
 
 function findNextPage(doc, currentUrl, currentPage) {
-    var links = doc.select("a[rel=next][href], .pagination a[href], nav a[href], a[aria-label*=Next][href]");
+    var links = doc.select(
+        "a[rel=next][href], a[aria-label*=Next][href], " +
+        ".pagination a[href], ul.pagination a[href], " +
+        "nav[aria-label*=pagination] a[href], nav[aria-label*=Pagination] a[href]"
+    );
+    var current = absoluteUrl(currentUrl).replace(/#.*$/, "");
+    var baseHost = baseUrl().replace(/^https?:\/\//i, "").split("/")[0].toLowerCase();
+
     for (var i = 0; i < links.size(); i++) {
         var link = links.get(i);
         var href = absoluteUrl(link.attr("href"));
         if (!href) continue;
+
+        var host = href.replace(/^https?:\/\//i, "").split("/")[0].toLowerCase();
+        if (host && host !== baseHost) continue;
+        if (href.replace(/#.*$/, "") === current) continue;
+
         var number = pageNumber(href, 0);
         var label = textOf(link);
-        if (number === currentPage + 1 || /^(下一页|next|›|»|>)$/i.test(label)) return href;
+        var isNext = String(link.attr("rel") || "").toLowerCase() === "next" ||
+            /next|下一页|下页/i.test(String(link.attr("aria-label") || "")) ||
+            /^(下一页|下页|next|›|»|>)$/i.test(label);
+
+        if (number === currentPage + 1) return href;
+        if (isNext) return href;
     }
     return "";
 }
@@ -109,11 +149,9 @@ function getImage(element) {
 
 function parseWorkList(html, sourcePageUrl) {
     var doc = Jsoup.parse(String(html || ""), absoluteUrl(sourcePageUrl));
+    // 页面实际结构：响应式 grid 的直接子节点是卡片外壳，作品字段位于 .thumbnail 内。
     var grids = doc.select("div.grid-cols-2");
     var grid = null;
-
-    // MissAV 人物作品页与普通列表页使用相同的响应式作品网格。
-    // 通过完整 class 组合定位，避免误选页面其他 grid-cols-2 区域。
     for (var g = 0; g < grids.size(); g++) {
         var candidate = grids.get(g);
         var classes = String(candidate.className() || "");
@@ -129,57 +167,83 @@ function parseWorkList(html, sourcePageUrl) {
         return [];
     }
 
-    var cards = grid.children();
+    var cards = grid.select(".thumbnail");
     var items = [];
     var seen = {};
+    var noTitleLink = 0;
+    var emptyHref = 0;
+    var invalidPath = 0;
+    var duplicate = 0;
+    var emptyTitle = 0;
+    var firstCardDiagnostic = "";
 
     for (var i = 0; i < cards.size(); i++) {
         var card = cards.get(i);
-        // 兼容 MissAV 当前封面结构：relative aspect-w-16 aspect-h-9，
-        // 分类与时长分别位于封面容器内的 left-1 / right-1 角标节点。
-        var thumbnail = card.selectFirst(".thumbnail");
-        if (!thumbnail) {
-            thumbnail = card.selectFirst("div.relative.aspect-w-16.aspect-h-9");
-        }
-        if (!thumbnail &&
-            /(^|\s)aspect-w-16(\s|$)/.test(String(card.className() || "")) &&
-            /(^|\s)aspect-h-9(\s|$)/.test(String(card.className() || ""))) {
-            thumbnail = card;
-        }
+        // 优先读取标题区域链接；保留诊断信息，以定位真实页面与样例 HTML 的差异。
         var titleLink = card.selectFirst(".my-2 a.text-secondary");
-        if (!thumbnail || !titleLink) continue;
+        if (!titleLink) titleLink = card.selectFirst(".my-2 a[href]");
+        if (!titleLink) {
+            noTitleLink++;
+            if (i === 0) {
+                var firstAnchors = card.select("a[href]");
+                firstCardDiagnostic = " firstAnchors=" + firstAnchors.size();
+                for (var ai = 0; ai < firstAnchors.size() && ai < 4; ai++) {
+                    var anchor = firstAnchors.get(ai);
+                    firstCardDiagnostic += " a" + ai + "Class=" + String(anchor.className() || "") +
+                        ",href=" + String(anchor.attr("href") || "") +
+                        ",text=" + textOf(anchor).substring(0, 48);
+                }
+            }
+            continue;
+        }
 
-        // 卡片缩略图中的第一个作品链接是网站提供的真实详情 URL。
-        var workLink = thumbnail.selectFirst("a[href]");
-        if (!workLink) continue;
-        var href = absoluteUrl(workLink.attr("href"));
-        if (!href) continue;
+        var rawHref = String(titleLink.attr("href") || "").trim();
+        var href = absoluteUrl(rawHref);
+        if (!href) {
+            emptyHref++;
+            continue;
+        }
+        var path = href.replace(/^https?:\/\/[^/]+/i, "").split("?")[0].split("#")[0];
+        // MissAV 详情链接既有 /cn/编号，也有 /dm数字/cn/编号。
+        // 不限定编号必须以数字结尾：如 abp-570、zex-078 都是有效详情路径。
+        if (!/^\/(?:dm\d+\/)?(?:cn\/)?[a-z0-9][a-z0-9-]*\/?$/i.test(path)) {
+            invalidPath++;
+            if (i === 0) {
+                firstCardDiagnostic = " firstTitleClass=" + String(titleLink.className() || "") +
+                    " rawHref=" + rawHref + " href=" + href + " path=" + path;
+            }
+            continue;
+        }
 
-        var path = href.replace(/^https?:\/\/[^/]+/i, "").split("?")[0];
-        // 新版 MissAV 链接可能包含 /dm数字/cn/ 前缀，也可能直接以 /cn/ 开头。
-        // 保留网站完整 href，不重新拼接 /dm 路径。
-        if (!/^\/(?:dm\d+\/)?cn\/[a-z0-9]+(?:-[a-z0-9]+)*-\d{2,}(?:-[a-z0-9]+)*\/?$/i.test(path)) continue;
-
-        var key = path.toLowerCase();
-        if (seen[key]) continue;
+        var key = path.toLowerCase().replace(/\/+$/, "");
+        if (seen[key]) {
+            duplicate++;
+            continue;
+        }
 
         var title = textOf(titleLink);
-        if (!title || title.length < 2) continue;
+        if (!title || title.length < 2) {
+            emptyTitle++;
+            if (i === 0) {
+                firstCardDiagnostic = " firstTitleClass=" + String(titleLink.className() || "") +
+                    " href=" + href + " titleLength=" + title.length;
+            }
+            continue;
+        }
 
-        var image = thumbnail.selectFirst("img");
+        var image = card.selectFirst("img");
         var cover = attrOf(image, ["data-src", "data-original", "data-image", "src"]);
         if (cover && (cover.indexOf("data:image") === 0 || cover.indexOf("placeholder") >= 0)) {
             cover = attrOf(image, ["data-src", "data-original", "data-image"]);
         }
         if (cover) cover = absoluteUrl(cover);
 
-        // 封面左下角分类与右下角时长是两个独立节点，分别提供给 App 绘制。
-        var badgeNode = thumbnail.selectFirst(".absolute.bottom-1.left-1");
-        var durationNode = thumbnail.selectFirst(".absolute.bottom-1.right-1");
+        var badgeNode = card.selectFirst(".absolute.bottom-1.left-1");
+        var durationNode = card.selectFirst(".absolute.bottom-1.right-1");
         var coverBadge = textOf(badgeNode);
         var duration = textOf(durationNode);
 
-        var code = path.split("/").pop().replace(/-?(chinese-subtitle|uncensored-leak)$/i, "");
+        var code = path.replace(/\/+$/, "").split("/").pop();
         var kind = "";
         if (/chinese-subtitle/i.test(path)) kind = "中文字幕";
         else if (/uncensored-leak/i.test(path)) kind = "无码流出";
@@ -201,6 +265,9 @@ function parseWorkList(html, sourcePageUrl) {
     try {
         java.log("[MissAV作品解析] url=" + absoluteUrl(sourcePageUrl) +
             " cards=" + cards.size() + " parsed=" + items.length +
+            " noTitleLink=" + noTitleLink + " emptyHref=" + emptyHref +
+            " invalidPath=" + invalidPath + " duplicate=" + duplicate +
+            " emptyTitle=" + emptyTitle + firstCardDiagnostic +
             " first=" + (items.length ? items[0].bookUrl : "none"));
     } catch (ignored) {}
     return items;
@@ -294,49 +361,191 @@ function search(key, page, sortKey, filters) {
  * 人物目录、收藏/历史、VIP、推广和外站链接不进入作品发现列表。
  */
 function getExploreCategories() {
-    var html = requestHtml(baseUrl() + "/");
-    if (!html || html.length < 200) {
-        try { java.log("[MissAV动态分类] 首页 HTML 无效"); } catch (ignored) {}
+    var rootRequestUrl = baseUrl() + "/";
+    var enterRequestUrl = baseUrl() + "/enter";
+
+    // 先请求根路径；只有未找到可用手机菜单时才回退请求 /enter，
+    // 避免正常情况下每次打开发现页都产生两次完整 HTML 请求。
+    var rootHtml = requestHtml(rootRequestUrl);
+
+    function inspectPage(label, requestedUrl, html) {
+        html = String(html || "");
+        var doc = Jsoup.parse(html, requestedUrl);
+        var title = doc.title();
+        var menuRoots = doc.select("div.relative.ml-4");
+        var cnLinks = doc.select("a[href*='/cn/']");
+        var actressLinks = doc.select("a[href*='/actresses']");
+        var menuHrefSamples = [];
+        for (var i = 0; i < menuRoots.size() && menuHrefSamples.length < 2; i++) {
+            var menuLinks = menuRoots.get(i).select("a[href]");
+            for (var j = 0; j < menuLinks.size() && menuHrefSamples.length < 20; j++) {
+                menuHrefSamples.push(String(menuLinks.get(j).attr("href") || ""));
+            }
+        }
+        var loginForms = doc.select(
+            "form input[type=password], input[type=password], #login_email, #login_password"
+        );
+        var metaRefresh = doc.selectFirst("meta[http-equiv=refresh]");
+        var refreshContent = metaRefresh ? String(metaRefresh.attr("content") || "") : "";
+        var flags = {
+            loginForm: loginForms.size() > 0,
+            cfChallenge: /cf-chl-|challenge-platform|cdn-cgi\/challenge/i.test(html),
+            captcha: /captcha|验证码|驗證碼/i.test(html),
+            accessAuthCookie: /x-index-auth/i.test(html),
+            rateLimitText: /访问过于频繁|訪問過於頻繁|请稍后再试|請稍後再試/i.test(html),
+            metaRefresh: !!metaRefresh
+        };
+
+        java.log(
+            "[MissAV动态分类诊断][" + label + "] 请求地址=" + requestedUrl +
+            " HTML长度=" + html.length +
+            " 标题=" + title +
+            " 手机菜单根节点=" + menuRoots.size() +
+            " 中文站内链接=" + cnLinks.size() +
+            " 人物链接=" + actressLinks.size() +
+            " 菜单href样本=" + menuHrefSamples.join(" | ") +
+            " 登录表单=" + flags.loginForm +
+            " CF验证特征=" + flags.cfChallenge +
+            " 验证码特征=" + flags.captcha +
+            " x-index-auth=" + flags.accessAuthCookie +
+            " 限流提示=" + flags.rateLimitText +
+            " metaRefresh=" + refreshContent
+        );
+
+        for (var k = 0; k < menuRoots.size() && k < 2; k++) {
+            var root = menuRoots.get(k);
+            var rootHtml = String(root.outerHtml() || "");
+            java.log(
+                "[MissAV动态分类诊断][" + label + "] 手机菜单根节点#" + (k + 1) +
+                " 长度=" + rootHtml.length +
+                " HTML=" + rootHtml.substring(0, Math.min(rootHtml.length, 1800))
+            );
+        }
+        var usableMenuLinks = 0;
+        for (var menuIndex = 0; menuIndex < menuRoots.size(); menuIndex++) {
+            usableMenuLinks += menuRoots.get(menuIndex).select(
+                "div.rounded-md div.py-1 a[href]"
+            ).size();
+        }
+        return {
+            label: label,
+            requestedUrl: requestedUrl,
+            doc: doc,
+            title: title,
+            menuRoots: menuRoots,
+            usableMenuLinks: usableMenuLinks,
+            cnLinkCount: cnLinks.size()
+        };
+    }
+
+    var rootPage = inspectPage("根路径", rootRequestUrl, rootHtml);
+
+    // 根路径已经包含真实手机菜单时直接使用；否则保留 /enter 作为访问确认页的兜底。
+    var page = rootPage.menuRoots.size() > 0 && rootPage.usableMenuLinks > 0 ? rootPage : null;
+    var enterPage = null;
+    if (!page) {
+        var enterHtml = requestHtml(enterRequestUrl);
+        enterPage = inspectPage("enter", enterRequestUrl, enterHtml);
+        if (enterPage.menuRoots.size() > 0 && enterPage.usableMenuLinks > 0) page = enterPage;
+    }
+
+    if (!page) {
+        java.log(
+            "[MissAV动态分类] 停止解析：根路径与 /enter 均未找到手机菜单根节点。" +
+            " 根路径标题=" + rootPage.title +
+            " /enter标题=" + (enterPage ? enterPage.title : "未请求")
+        );
         return [];
     }
 
-    var doc = Jsoup.parse(html, baseUrl() + "/");
-    var menuRoots = doc.select("div.relative.ml-4");
+    var menuRoots = page.menuRoots;
+    var menuContainers = [];
+    var candidateSummary = [];
+
+    // 只遍历真实手机菜单中的菜单容器；不依赖 /cn/ 路径判断菜单是否存在。
+    for (var r = 0; r < menuRoots.size(); r++) {
+        var menuRoot = menuRoots.get(r);
+        var candidates = menuRoot.select("div.rounded-md > div.py-1");
+        if (candidates.size() === 0) {
+            candidates = menuRoot.select("div.rounded-md div.py-1");
+        }
+        for (var c = 0; c < candidates.size(); c++) {
+            var candidate = candidates.get(c);
+            var links = candidate.select("a[href]");
+            var hrefSamples = [];
+            for (var h = 0; h < links.size() && h < 12; h++) {
+                hrefSamples.push(String(links.get(h).attr("href") || ""));
+            }
+            candidateSummary.push(
+                "root#" + (r + 1) + "/candidate#" + (c + 1) +
+                ":links=" + links.size() +
+                ",hrefs=" + hrefSamples.join(",")
+            );
+            if (links.size() > 0) menuContainers.push(candidate);
+        }
+    }
+
+    java.log(
+        "[MissAV动态分类] 页面来源=" + page.label +
+        " 菜单根节点=" + menuRoots.size() +
+        " 有效菜单容器=" + menuContainers.length +
+        " 候选容器诊断=" + candidateSummary.join("; ")
+    );
+
+    if (menuContainers.length === 0) {
+        java.log("[MissAV动态分类] 停止解析：手机菜单根节点内未找到带链接的菜单容器。");
+        return [];
+    }
+
     var result = [];
     var seen = {};
 
     function cleanMenuText(element) {
-        return textOf(element).replace(/选单/g, "").trim();
+        return textOf(element).replace(/选单|選單/g, "").trim();
+    }
+
+    function getAllowedCategory(anchor) {
+        if (!anchor) return null;
+        var href = String(anchor.attr("href") || "").trim();
+        if (!href || href === "#" || /^javascript:/i.test(href)) return null;
+
+        var url = absoluteUrl(href);
+        var hostMatch = url.match(/^https?:\/\/([^/]+)/i);
+        var baseHostMatch = baseUrl().match(/^https?:\/\/([^/]+)/i);
+        if (!hostMatch || !baseHostMatch ||
+            hostMatch[1].toLowerCase() !== baseHostMatch[1].toLowerCase()) return null;
+
+        var path = url.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0].replace(/\/+$/, "");
+        if (!path || path === "/") return null;
+
+        // 排除人物、账号、收藏、播放列表、历史、VIP 等非作品分类页面。
+        if (/^\/(?:dm\d+\/)?(?:cn\/)?(?:actresses|makers|pornstar|models?|vip|saved|playlists|history|enter|login|register|logout|account|settings|search|genres)(?:\/|$)/i.test(path)) return null;
+        if (/^\/(?:dm\d+\/)?cn\/?$/i.test(path)) return null;
+
+        // 当前网站菜单的分类格式为 /dm数字/分类slug；
+        // 同时兼容旧式 /cn/分类slug 与 /dm数字/cn/分类slug。
+        // 只接受单层 slug，避免误收人物详情及其他深层功能路由。
+        if (!/^\/(?:dm\d+\/)?(?:cn\/)?[a-z0-9][a-z0-9-]*$/i.test(path)) return null;
+
+        var slug = path.split("/").pop().toLowerCase();
+        if (/^(?:vip|actresses|actress|makers|pornstar|models?|saved|playlists|history|enter|login|register|logout|account|settings|search|genres|favorites|watch-later)$/i.test(slug)) return null;
+        return { url: url, path: path };
     }
 
     function addCategory(anchor) {
-        if (!anchor) return false;
-        var href = String(anchor.attr("href") || "").trim();
-        if (!href || href === "#" || /^javascript:/i.test(href)) return false;
-
-        var url = absoluteUrl(href);
-        var path = url.replace(/^https?:\/\/[^/]+/i, "").split("?")[0].replace(/\/+$/, "");
-        if (!/^\/(?:dm\d+\/)?cn\//i.test(path)) return false;
-
-        // 人物目录走 legado.profile 独立协议，不能交给普通作品 explore()。
-        if (/\/cn\/actresses(?:\/|$)/i.test(path)) return false;
-        // 收藏、个人记录、会员页不是公开作品分类。
-        if (/\/cn\/(?:vip|saved|playlists|history)(?:\/|$)/i.test(path)) return false;
-        if (/\/cn\/?$/i.test(path)) return false;
-
+        var allowed = getAllowedCategory(anchor);
+        if (!allowed) return false;
         var title = cleanMenuText(anchor);
         if (!title) return false;
 
-        // 同一路径可能同时出现在多个折叠分组中；按路径去重并保留菜单首次出现位置。
-        var key = path.toLowerCase().replace(/^\/dm\d+/, "");
+        var key = allowed.path.toLowerCase().replace(/^\/dm\d+/, "");
         if (seen[key]) return false;
         seen[key] = true;
-        result.push({ title: title, url: url, type: "url" });
+        result.push({ title: title, url: allowed.url, type: "url" });
         return true;
     }
 
     function parseMenuContainer(container) {
-        if (!container) return;
         var children = container.children();
         for (var i = 0; i < children.size(); i++) {
             var child = children.get(i);
@@ -350,14 +559,7 @@ function getExploreCategories() {
                 var groupItems = next.select("a[href]");
                 var validItems = [];
                 for (var g = 0; g < groupItems.size(); g++) {
-                    var item = groupItems.get(g);
-                    var itemHref = String(item.attr("href") || "").trim();
-                    var itemUrl = absoluteUrl(itemHref);
-                    var itemPath = itemUrl.replace(/^https?:\/\/[^/]+/i, "").split("?")[0].replace(/\/+$/, "");
-                    if (!/^\/(?:dm\d+\/)?cn\//i.test(itemPath)) continue;
-                    if (/\/cn\/(?:actresses|vip|saved|playlists|history)(?:\/|$)/i.test(itemPath)) continue;
-                    if (/\/cn\/?$/i.test(itemPath)) continue;
-                    validItems.push(item);
+                    if (getAllowedCategory(groupItems.get(g))) validItems.push(groupItems.get(g));
                 }
                 if (validItems.length > 0) {
                     result.push({
@@ -373,25 +575,22 @@ function getExploreCategories() {
         }
     }
 
-    if (menuRoots.size() > 0) {
-        for (var r = 0; r < menuRoots.size(); r++) {
-            var root = menuRoots.get(r);
-            var containers = root.select(".py-1");
-            if (containers.size() > 0) {
-                for (var c = 0; c < containers.size(); c++) parseMenuContainer(containers.get(c));
-            } else {
-                parseMenuContainer(root);
-            }
-        }
-    } else {
-        // 兼容网站调整外层菜单容器 class，但保留相同的菜单子节点结构。
-        var fallbacks = doc.select("div.py-1");
-        for (var f = 0; f < fallbacks.size(); f++) parseMenuContainer(fallbacks.get(f));
+    for (var m = 0; m < menuContainers.length; m++) {
+        parseMenuContainer(menuContainers[m]);
     }
 
-    try {
-        java.log("[MissAV动态分类] 菜单容器=" + menuRoots.size() + " 分类数=" + result.length);
-    } catch (ignored) {}
+    var groupCount = 0;
+    var categoryCount = 0;
+    for (var n = 0; n < result.length; n++) {
+        if (result[n].type === "text") groupCount++;
+        else if (result[n].type === "url") categoryCount++;
+    }
+
+    java.log(
+        "[MissAV动态分类] 解析完成 页面来源=" + page.label +
+        " 分组数=" + groupCount +
+        " 分类数=" + categoryCount
+    );
     return result;
 }
 
@@ -486,11 +685,15 @@ function getBookInfo(book) {
     var ogImage = doc.selectFirst("meta[property=og:image]");
     if (ogImage) cover = absoluteUrl(ogImage.attr("content"));
 
+    var siteHost = String(baseUrl()).replace(/^https?:\/\//i, "").split("/")[0].toLowerCase();
     var author = "";
     var actorNames = [];
     var profileVariables = {};
+
+    // 保留列表阶段和旧版本书源已经写入的变量。
     try {
-        var existingVariables = JSON.parse(String(book.variable || "{}"));
+        var existingVariables = book.variable;
+        if (typeof existingVariables === "string") existingVariables = JSON.parse(existingVariables || "{}");
         if (existingVariables && typeof existingVariables === "object") {
             for (var variableKey in existingVariables) {
                 if (Object.prototype.hasOwnProperty.call(existingVariables, variableKey) &&
@@ -500,16 +703,93 @@ function getBookInfo(book) {
             }
         }
     } catch (ignored) {}
-    var authorLinks = doc.select("a[href*=/cn/actresses/]");
-    for (var i = 0; i < authorLinks.size(); i++) {
-        var link = authorLinks.get(i);
-        var actorName = textOf(link);
-        var actorUrl = absoluteUrl(link.attr("href"));
-        if (!actorName || !actorUrl || actorNames.indexOf(actorName) >= 0) continue;
-        if (!/\/cn\/actresses\/[^/?#]+/i.test(actorUrl)) continue;
-        actorNames.push(actorName);
-        profileVariables["profileUrl:" + actorName] = actorUrl;
-        if (!author) author = actorName;
+
+    function isSameSite(href) {
+        var match = String(href || "").match(/^https?:\/\/([^/]+)/i);
+        return !!match && match[1].toLowerCase() === siteHost;
+    }
+
+    function pathOf(href) {
+        return String(href || "").replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+    }
+
+    function linkLabel(link) {
+        var label = textOf(link);
+        if (!label) label = String(link.attr("title") || link.attr("aria-label") || "").trim();
+        if (!label) {
+            var image = link.selectFirst("img[alt]");
+            if (image) label = String(image.attr("alt") || "").trim();
+        }
+        return label.replace(/\s+/g, " ").trim();
+    }
+
+    // 按作品详情的字段行解析，而不是猜测演员/分类 URL 路由。
+    // 当前页面结构为 div.text-secondary > span(字段名) + a(字段值)；
+    // 这样只会读取“女优”与“类型”两行，不会误收导航栏人物链接。
+    var allLinks = doc.select("a[href]");
+    var detailRows = doc.select("div.text-secondary");
+    var actorCandidates = [];
+    var actorRejected = [];
+    var genreNames = [];
+    var genreDiagnostics = [];
+    var typeLabelCount = 0;
+    var selectedGenreLinks = [];
+    var seenGenreUrls = {};
+
+    function normalizedFieldLabel(row) {
+        var field = row ? row.selectFirst("span") : null;
+        return textOf(field).replace(/[：:]/g, "").trim();
+    }
+
+    function collectRowLinks(row, fieldType) {
+        if (!row) return 0;
+        var links = row.select("a[href]");
+        var added = 0;
+        for (var ri = 0; ri < links.size(); ri++) {
+            var link = links.get(ri);
+            var label = linkLabel(link);
+            var href = absoluteUrl(link.attr("href"));
+            if (!label || !href || !isSameSite(href)) continue;
+
+            if (fieldType === "actor") {
+                actorCandidates.push(pathOf(href) + " => " + label);
+                if (actorNames.indexOf(label) >= 0) continue;
+                actorNames.push(label);
+                profileVariables["profileUrl:" + label] = href;
+                if (!author) author = label;
+                added++;
+                continue;
+            }
+
+            var genrePath = pathOf(href);
+            // “类型”字段中的链接就是网站给出的真实分类入口。
+            // 同时兼容 /cn/uncensored-leak 和 /dm数字/cn/genres/xxx。
+            if (!/^\/(?:dm\d+\/)?(?:cn\/)?(?:genres\/[^/]+|[^/]+)\/?$/i.test(genrePath)) {
+                genreDiagnostics.push(label + " => " + genrePath);
+                continue;
+            }
+            var key = genrePath.toLowerCase();
+            if (seenGenreUrls[key]) continue;
+            seenGenreUrls[key] = true;
+            if (genreNames.indexOf(label) < 0) {
+                genreNames.push(label);
+                profileVariables["genreUrl:" + label] = href;
+                selectedGenreLinks.push(label + " => " + genrePath);
+                added++;
+            }
+        }
+        return added;
+    }
+
+    for (var rowIndex = 0; rowIndex < detailRows.size(); rowIndex++) {
+        var row = detailRows.get(rowIndex);
+        var fieldName = normalizedFieldLabel(row);
+        if (fieldName === "女优" || fieldName === "女優") {
+            collectRowLinks(row, "actor");
+        } else if (fieldName === "类型" || fieldName === "類型") {
+            typeLabelCount++;
+            collectRowLinks(row, "genre");
+        }
     }
     if (author) profileVariables.profileUrl = profileVariables["profileUrl:" + author];
 
@@ -521,44 +801,41 @@ function getBookInfo(book) {
         if (metaDescription) description = String(metaDescription.attr("content") || "");
     }
 
-    // 作品详情中的“类型”区域由多个 /genres/ 链接组成。
-    // 同时保留分类名称供 App 现有分类标签展示，并将真实链接写入 variable，
-    // 以便后续分类标签点击时可以直接进入网站对应分类页。
-    var genreNames = [];
-    var genreContainers = doc.select("div.text-secondary");
-    for (var genreContainerIndex = 0; genreContainerIndex < genreContainers.size(); genreContainerIndex++) {
-        var genreContainer = genreContainers.get(genreContainerIndex);
-        var labelFound = false;
-        var labels = genreContainer.select("span");
-        for (var labelIndex = 0; labelIndex < labels.size(); labelIndex++) {
-            if (/^类型[:：]?$/.test(textOf(labels.get(labelIndex)))) {
-                labelFound = true;
-                break;
-            }
-        }
-        if (!labelFound) continue;
-
-        var genreLinks = genreContainer.select("a[href*=/genres/]");
-        for (var genreIndex = 0; genreIndex < genreLinks.size(); genreIndex++) {
-            var genreLink = genreLinks.get(genreIndex);
-            var genreName = textOf(genreLink);
-            var genreUrl = absoluteUrl(genreLink.attr("href"));
-            if (!genreName || !genreUrl || genreNames.indexOf(genreName) >= 0) continue;
-            if (genreUrl.toLowerCase().indexOf("/genres/") < 0) continue;
-            genreNames.push(genreName);
-            profileVariables["genreUrl:" + genreName] = genreUrl;
+    // kind 保留列表原有分类，再合并详情页提取的类型；女优只进入 author。
+    var kindNames = [];
+    var existingKind = String(book.kind || "").trim();
+    if (existingKind) {
+        var oldKinds = existingKind.split(/[,，、]/);
+        for (var ok = 0; ok < oldKinds.length; ok++) {
+            var oldKind = oldKinds[ok].trim();
+            if (oldKind && kindNames.indexOf(oldKind) < 0) kindNames.push(oldKind);
         }
     }
+    for (var kindIndex = 0; kindIndex < genreNames.length; kindIndex++) {
+        if (kindNames.indexOf(genreNames[kindIndex]) < 0) kindNames.push(genreNames[kindIndex]);
+    }
 
-    var existingKind = String(book.kind || "").trim();
-    var actorKind = actorNames.length ? "演员: " + actorNames.join(", ") : "";
-    var genreKind = genreNames.length ? genreNames.join(", ") : "";
-    var kindParts = [];
-    if (actorKind) kindParts.push(actorKind);
-    if (existingKind) kindParts.push(existingKind);
-    if (genreKind) kindParts.push(genreKind);
-    var kind = kindParts.join(" | ");
     try {
+        var actorSamples = [];
+        for (var as = 0; as < allLinks.size() && actorSamples.length < 8; as++) {
+            var sampleLink = allLinks.get(as);
+            var sampleHref = String(sampleLink.attr("href") || "");
+            if (/actress|女优|女優/i.test(sampleHref + " " + linkLabel(sampleLink))) {
+                actorSamples.push(sampleHref + " [" + linkLabel(sampleLink) + "]");
+            }
+        }
+        java.log("[MissAV作品详情诊断] htmlLength=" + html.length +
+            " title=" + title +
+            " allLinks=" + allLinks.size() +
+            " detailRows=" + detailRows.size() +
+            " actorCandidates=" + actorCandidates.length +
+            " actorNames=" + actorNames.join(",") +
+            " actorSamples=" + actorSamples.join(" | ") +
+            " actorRejected=" + actorRejected.join(" | ") +
+            " typeLabels=" + typeLabelCount +
+            " genreNames=" + genreNames.join(",") +
+            " genreLinks=" + selectedGenreLinks.join(" | ") +
+            " genreRejected=" + genreDiagnostics.join(" | "));
         java.log("[MissAV作品详情] actors=" + actorNames.length +
             " genres=" + genreNames.length + " genreNames=" + genreNames.join(", "));
     } catch (ignored) {}
@@ -566,7 +843,7 @@ function getBookInfo(book) {
     return {
         name: title || String(book.name || ""),
         author: author,
-        kind: kind,
+        kind: kindNames.join(", "),
         intro: description,
         coverUrl: cover,
         tocUrl: absoluteUrl(url),
@@ -574,7 +851,6 @@ function getBookInfo(book) {
         type: 4
     };
 }
-
 function decodePlayer(html) {
     var pattern = /eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*,\s*k\s*,\s*e\s*,\s*d\s*\)\s*\{[\s\S]*?\}\s*\(\s*'((?:\\.|[^'])*)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'((?:\\.|[^'])*)'\s*\.split\(\s*'\|'\s*\)/;
     var match = String(html || "").match(pattern);
@@ -638,16 +914,95 @@ function playerSources(html, referer) {
 }
 
 function getChapters(book) {
-    var url = String(book.bookUrl || "");
+    var url = absoluteUrl(book.bookUrl || "");
+    if (!url) throw "MissAV：作品地址为空";
+
     var html = requestHtml(url);
-    var sources = playerSources(html, url);
-    var chosen = sources[0];
-    return [{
-        title: "在线播放（" + chosen.label + "）",
-        url: absoluteUrl(url),
-        resourceUrl: chosen.url,
-        tag: chosen.label
-    }];
+    var currentSources = playerSources(html, url);
+    var currentPath = url.replace(/^https?:\/\//i, "").split(/[?#]/)[0].replace(/\/+$/, "");
+    var currentName = currentPath.substring(currentPath.lastIndexOf("/") + 1).toLowerCase();
+    var currentCodeMatch = currentName.match(/^([a-z0-9]+-\d{2,})/i);
+    var currentCode = currentCodeMatch ? currentCodeMatch[1].toLowerCase() : "";
+    var isVideoPage = /\/(?:dm\d+\/)?cn\//i.test(currentPath) && !!currentCode;
+
+    var chapters = [];
+    var seen = {};
+    var currentKey = url.toLowerCase().replace(/\/+$/, "");
+    var currentLabel = "▶ 播放正片";
+    if (/-chinese-subtitle$/i.test(currentName)) currentLabel = "▶ 播放正片（中文字幕）";
+    else if (/-uncensored-leak$/i.test(currentName)) currentLabel = "▶ 播放正片（无码流出）";
+
+    chapters.push({
+        title: currentLabel,
+        url: url,
+        resourceUrl: currentSources[0].url,
+        tag: currentSources[0].label
+    });
+    seen[currentKey] = true;
+
+    // 只扫描当前详情页中的作品详情链接，并且只收录与当前作品番号相同的版本。
+    // 不把演员作品、推荐视频或其他番号混入当前视频目录。
+    if (isVideoPage) {
+        var doc = Jsoup.parse(html, url);
+        var links = doc.select("a[href]");
+        var baseHost = url.replace(/^https?:\/\//i, "").split("/")[0].toLowerCase();
+
+        for (var i = 0; i < links.size(); i++) {
+            var link = links.get(i);
+            var href = absoluteUrl(link.attr("href"));
+            if (!href || !/^https?:\/\//i.test(href)) continue;
+
+            var host = href.replace(/^https?:\/\//i, "").split("/")[0].toLowerCase();
+            if (host !== baseHost) continue;
+
+            var path = href.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0].replace(/\/+$/, "");
+            if (!/^\/(?:dm\d+\/)?cn\/[a-z0-9][a-z0-9-]*$/i.test(path)) continue;
+
+            var name = path.substring(path.lastIndexOf("/") + 1).toLowerCase();
+            var codeMatch = name.match(/^([a-z0-9]+-\d{2,})/i);
+            if (!codeMatch || codeMatch[1].toLowerCase() !== currentCode) continue;
+
+            var key = href.toLowerCase().replace(/\/+$/, "");
+            if (seen[key]) continue;
+
+            var versionTitle = "";
+            if (/-chinese-subtitle$/i.test(name)) versionTitle = "🎬 [中文字幕] ";
+            else if (/-uncensored-leak$/i.test(name)) versionTitle = "🎬 [无码流出] ";
+            else versionTitle = "🎬 ";
+
+            var displayName = codeMatch[1].toUpperCase();
+            var linkText = textOf(link);
+            if (linkText && linkText.length > 2 && linkText.length < 100 &&
+                !/^\d{1,2}:\d{2}(?::\d{2})?$/.test(linkText)) {
+                displayName += " " + linkText;
+            }
+
+            // 版本必须解析出自己的播放地址；单个版本失败不影响正片及其他版本。
+            try {
+                var versionHtml = requestHtml(href);
+                var versionSources = playerSources(versionHtml, href);
+                if (!versionSources || !versionSources.length) continue;
+
+                chapters.push({
+                    title: versionTitle + displayName,
+                    url: href,
+                    resourceUrl: versionSources[0].url,
+                    tag: versionSources[0].label
+                });
+                seen[key] = true;
+            } catch (versionError) {
+                try {
+                    java.log("[MissAV版本目录] 跳过无法解析的版本：" + href + "；" + versionError);
+                } catch (ignored) {}
+            }
+        }
+    }
+
+    try {
+        java.log("[MissAV版本目录] 当前作品=" + currentCode +
+            " 目录条目=" + chapters.length);
+    } catch (ignored) {}
+    return chapters;
 }
 
 function getContent(chapter, book, nextChapterUrl) {
@@ -679,6 +1034,12 @@ function getProfileCapabilities() {
             profileWorkFilters: true
         },
         directories: [
+            {
+                id: "maker-directory",
+                title: "发行商",
+                url: baseUrl() + "/cn/makers",
+                itemType: "profile"
+            },
             {
                 id: "actress-ranking",
                 title: "女优排行",
@@ -726,8 +1087,48 @@ function profileListUrl(url, page, filters) {
     return pageUrl(target, page || 1);
 }
 
+function parseMakerList(html, sourcePageUrl) {
+    var doc = Jsoup.parse(String(html || ""), absoluteUrl(sourcePageUrl));
+    var links = doc.select("a[href*=/makers/]");
+    var items = [];
+    var seen = {};
+
+    for (var i = 0; i < links.size(); i++) {
+        var link = links.get(i);
+        var profileUrl = absoluteUrl(link.attr("href"));
+        var path = profileUrl.replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0].replace(/\/+$/, "");
+        if (!/\/(?:dm\d+\/)?(?:cn\/)?makers\/[^/]+$/i.test(path)) continue;
+
+        var encodedId = path.substring(path.lastIndexOf("/") + 1);
+        var key = encodedId.toLowerCase();
+        if (!encodedId || seen[key]) continue;
+
+        var name = textOf(link);
+        if (!name || name.length > 100) continue;
+
+        var card = link.parent();
+        var cardText = textOf(card);
+        var countMatch = cardText.match(/([\d,]+)\s*条影片/);
+        var profile = {
+            sourceProfileId: encodedId,
+            name: name,
+            profileUrl: profileUrl,
+            profileType: "maker"
+        };
+        if (countMatch) profile.workCount = parseInt(countMatch[1].replace(/,/g, ""), 10);
+
+        seen[key] = true;
+        items.push(profile);
+    }
+    return items;
+}
+
 function parseProfileList(html, sourcePageUrl, page) {
     var doc = Jsoup.parse(String(html || ""), absoluteUrl(sourcePageUrl));
+    var sourcePath = absoluteUrl(sourcePageUrl).replace(/^https?:\/\/[^/]+/i, "").split(/[?#]/)[0];
+    if (/\/(?:dm\d+\/)?(?:cn\/)?makers\/?$/i.test(sourcePath)) {
+        return parseMakerList(html, sourcePageUrl);
+    }
     var cards = doc.select("li");
     var items = [];
     var seen = {};
@@ -791,10 +1192,11 @@ function parseProfileList(html, sourcePageUrl, page) {
     // 首选按 li 卡片解析，确保头像链接与姓名链接归属于同一个人物。
     for (var i = 0; i < cards.size(); i++) addProfile(cards.get(i), null);
 
-    // 兼容部分页面不使用 li 包裹人物卡片的情况。
-    if (!items.length) {
-        var links = doc.select("a[href*=/actresses/]");
-        for (var j = 0; j < links.size(); j++) addProfile(links.get(j).parent(), links.get(j));
+    // 补扫未被 li 卡片收录的人物链接。不能只在 items 为空时执行：
+    // 同一页面可能混用 li 卡片与普通 div 卡片，旧逻辑会漏掉后一类。
+    var links = doc.select("a[href*=/actresses/]");
+    for (var j = 0; j < links.size(); j++) {
+        addProfile(links.get(j).parent(), links.get(j));
     }
     return items;
 }
@@ -829,6 +1231,19 @@ function getProfileList(url, page, filters, cursor) {
  */
 function getProfile(profile, profileUrlFallback) {
     profile = profile || {};
+    // 发行商作为 Profile 目录项使用，但不是女优资料页；直接保留目录数据。
+    if (String(profile.profileType || profile.type || "").toLowerCase() === "maker") {
+        var makerResult = {
+            sourceProfileId: String(profile.sourceProfileId || ""),
+            name: String(profile.name || ""),
+            profileUrl: absoluteUrl(profile.profileUrl || profile.url || profileUrlFallback || ""),
+            profileType: "maker"
+        };
+        if (profile.workCount !== undefined && profile.workCount !== null) {
+            makerResult.workCount = profile.workCount;
+        }
+        return makerResult;
+    }
     var url = absoluteUrl(profile.profileUrl || profile.url || profileUrlFallback || "");
     if (!url) throw "MissAV：人物主页地址缺失";
 
@@ -850,8 +1265,13 @@ function getProfile(profile, profileUrlFallback) {
     }
     if (avatar) result.avatarUrl = avatar;
 
-    // MissAV 人物资料区：身高/三围与生日/年龄位于 nord9 简介容器的两个 p 中。
-    // 例如：163cm / 35E - 23 - 33；1988-05-24 (38岁)
+    // 优先读取 MissAV 人物资料专属容器中的身高/三围与生日/年龄。
+    // 例如：148cm / 33B - 22 - 33；2000-01-01 (26岁)。
+    // 通用 SEO description 不能作为人物简介，避免把网站宣传文案写入 Profile。
+    function isGenericProfileIntro(value) {
+        return /免费高清|日本\s*AV\s*在线|无需下载|高速播放|超过十万部影片|每日更新|开始播放后|免费加入会员|任意收藏影片|支援任何装置|支持任何设备/i.test(String(value || ""));
+    }
+
     var intro = "";
     var introNode = doc.selectFirst("div.mt-2.text-sm.xs\\:text-base.text-nord9");
     if (introNode) {
@@ -863,13 +1283,10 @@ function getProfile(profile, profileUrlFallback) {
         }
         intro = parts.join("\n");
     }
-    if (!intro) {
+    if (!intro || isGenericProfileIntro(intro)) {
         var fallbackIntro = doc.selectFirst(".intro, .description, .profile-description");
-        intro = textOf(fallbackIntro);
-    }
-    if (!intro) {
-        var meta = doc.selectFirst("meta[name=description]");
-        if (meta) intro = String(meta.attr("content") || "").trim();
+        var fallbackText = textOf(fallbackIntro);
+        intro = fallbackText && !isGenericProfileIntro(fallbackText) ? fallbackText : "";
     }
     if (intro) result.intro = intro;
 
@@ -879,13 +1296,10 @@ function getProfile(profile, profileUrlFallback) {
 
     var extra = {};
     var debut = pageText.match(/(\d{4})\s*出道/);
-    var height = pageText.match(/身高\s*[:：]?\s*(\d{2,3})\s*cm/i);
-    var cup = pageText.match(/罩杯\s*[:：]?\s*([A-P])\s*(?:罩杯)?/i);
-    var age = pageText.match(/年龄\s*[:：]?\s*(\d{1,2})/);
+
+    // 仅保留出道年份等独立资料；身高、罩杯、年龄保留在原始简介中，
+    // 不再重复解析到 extraInfo。
     if (debut) extra.debut = debut[1];
-    if (height) extra.height = height[1] + "cm";
-    if (cup) extra.cup = cup[1] + "罩杯";
-    if (age) extra.age = age[1];
     if (Object.keys(extra).length) result.extraInfo = extra;
 
     return result;
@@ -995,8 +1409,10 @@ function getProfileWorks(profile, page, cursor, profileUrlFallback, sortKey, fil
     var doc = Jsoup.parse(html, target);
     var items = parseWorkList(html, target);
     var authorName = String(profile.name || "");
-    for (var i = 0; i < items.length; i++) {
-        if (authorName) items[i].author = authorName;
+    if (String(profile.profileType || profile.type || "").toLowerCase() !== "maker") {
+        for (var i = 0; i < items.length; i++) {
+            if (authorName) items[i].author = authorName;
+        }
     }
     var next = findNextPage(doc, target, currentPage);
 
