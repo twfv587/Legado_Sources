@@ -773,7 +773,7 @@ function getBookInfo(book) {
             var linkPath = pathOf(href);
             if (fieldType === "actor") {
                 // 演员只接受 actresses 专属路由，避免把其他人物链接误识别为女优。
-                if (!/\\/(?:dm\\d+\\/)?(?:cn\\/)?actresses\\/[^/]+\\/?$/i.test(linkPath)) {
+                if (!/\/(?:dm\d+\/)?(?:cn\/)?actresses\/[^/]+\/?$/i.test(linkPath)) {
                     actorRejected.push(label + " => " + linkPath);
                     continue;
                 }
@@ -788,19 +788,19 @@ function getBookInfo(book) {
 
             if (fieldType === "genre") {
                 // 类型字段只接受 genres 路由，以及网站明确使用的直连分类路径。
-                if (/\\/(?:dm\\d+\\/)?(?:cn\\/)?genres\\/[^/]+\\/?$/i.test(linkPath)) {
-                    added += addKindTag(label, href, "", /^\\/(?:dm\\d+\\/)?(?:cn\\/)?genres\\/[^/]+\\/?$/i);
-                } else if (/\\/(?:cn\\/)?(?:chinese-subtitle|uncensored-leak|uncensored)\\/?$/i.test(linkPath)) {
-                    added += addKindTag(label, href, "", /^\\/(?:cn\\/)?(?:chinese-subtitle|uncensored-leak|uncensored)\\/?$/i);
+                if (/\/(?:dm\d+\/)?(?:cn\/)?genres\/[^/]+\/?$/i.test(linkPath)) {
+                    added += addKindTag(label, href, "", /^\/(?:dm\d+\/)?(?:cn\/)?genres\/[^/]+\/?$/i);
+                } else if (/\/(?:cn\/)?(?:chinese-subtitle|uncensored-leak|uncensored)\/?$/i.test(linkPath)) {
+                    added += addKindTag(label, href, "", /^\/(?:cn\/)?(?:chinese-subtitle|uncensored-leak|uncensored)\/?$/i);
                 } else {
                     genreDiagnostics.push(label + " => " + linkPath);
                 }
             } else if (fieldType === "发行商") {
-                added += addKindTag(label, href, "发行商", /^\\/(?:dm\\d+\\/)?(?:cn\\/)?makers\\/[^/]+\\/?$/i);
+                added += addKindTag(label, href, "发行商", /^\/(?:dm\d+\/)?(?:cn\/)?makers\/[^/]+\/?$/i);
             } else if (fieldType === "导演") {
-                added += addKindTag(label, href, "导演", /^\\/(?:dm\\d+\\/)?(?:cn\\/)?directors\\/[^/]+\\/?$/i);
+                added += addKindTag(label, href, "导演", /^\/(?:dm\d+\/)?(?:cn\/)?directors\/[^/]+\/?$/i);
             } else if (fieldType === "标签") {
-                added += addKindTag(label, href, "标签", /^\\/(?:dm\\d+\\/)?(?:cn\\/)?labels\\/[^/]+\\/?$/i);
+                added += addKindTag(label, href, "标签", /^\/(?:dm\d+\/)?(?:cn\/)?labels\/[^/]+\/?$/i);
             }
         }
         return added;
