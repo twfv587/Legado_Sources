@@ -681,11 +681,63 @@ function PH_profileOrChannelName(html, url) {
     return phText(title);
 }
 
+function PH_getModelAvatar(html) {
+    html = String(html || "");
+
+    // 人物主页优先使用页面明确标记的头像，而不是 og:image 等通用图片。
+    var avatarTag = "";
+    var imgRe = /<img\b[^>]*>/ig;
+    var match;
+
+    while ((match = imgRe.exec(html)) !== null) {
+        if (/^getAvatar$/i.test(phAttr(match[0], "id"))) {
+            avatarTag = match[0];
+            break;
+        }
+    }
+
+    // 兼容头像 id 缺失、但仍保留 avatarWrapper 容器的页面结构。
+    if (!avatarTag) {
+        var wrapper = phClassHtml(html, "avatarWrapper");
+        if (wrapper) {
+            var wrapperMatch = wrapper.match(/<img\b[^>]*>/i);
+            if (wrapperMatch) avatarTag = wrapperMatch[0];
+        }
+    }
+
+    if (!avatarTag) return "";
+
+    var keys = [
+        "src",
+        "data-src",
+        "data-original",
+        "data-lazy-src",
+        "data-thumb_url"
+    ];
+
+    for (var i = 0; i < keys.length; i++) {
+        var imageUrl = phAttr(avatarTag, keys[i]);
+        if (imageUrl && !/^data:image\//i.test(imageUrl)) {
+            return phAbsUrl(imageUrl);
+        }
+    }
+
+    return "";
+}
+
 function PH_getBookCover(html, url) {
+    // 演员人物主页：优先提取 getAvatar / avatarWrapper 中的真实头像。
+    if (/\/(?:model|pornstar)\//i.test(String(url || ""))) {
+        var modelAvatar = PH_getModelAvatar(html);
+        if (modelAvatar) return modelAvatar;
+    }
+
     if (/\/channels\/[^\/?#]+/i.test(url)) {
         var channelCover = phChannelCover(html);
         if (channelCover) return phAbsUrl(channelCover);
     }
+
+    // 其他页面继续沿用原有封面提取逻辑。
     var cover = phGetMeta(html, "og:image") || phGetMeta(html, "twitter:image") || "";
     if (!cover) cover = phImage(html);
     return cover ? phAbsUrl(cover) : "";
