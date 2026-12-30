@@ -541,3 +541,83 @@ function getContent(chapter, book, nextChapterUrl) {
   }
   return html;
 }
+
+/**
+ * 新版 JS 书源图片解码钩子。
+ * App 在图片下载缓存阶段传入原始 ByteArray，返回重新排列后的 PNG ByteArray。
+ * 不在 getContent() 中下载图片，避免阻塞正文解析。
+ */
+function imageDecode(src, result, book) {
+  var bmp = null;
+  var dst = null;
+  try {
+    var info = jmpid(String(src || ""));
+    if (!info || info.ext === "gif") return result;
+
+    var pid = parseInt(info.pid, 10) || 0;
+    var fn = String(info.fn || "");
+    var n = jmnum(java, pid, fn);
+    if (n <= 0) return result;
+
+    // 保留原书源的原图直显开关。
+    if (String(source.get("jmraw")) === "1") return result;
+
+    bmp = Packages.android.graphics.BitmapFactory.decodeByteArray(result, 0, result.length);
+    if (bmp == null) {
+      source.put("jmdl", "decode-null len=" + result.length);
+      return result;
+    }
+
+    var w = bmp.getWidth();
+    var h = bmp.getHeight();
+    if (w < 4 || h < 4) {
+      source.put("jmdl", "tiny " + w + "x" + h);
+      return result;
+    }
+
+    dst = Packages.android.graphics.Bitmap.createBitmap(
+      w, h, Packages.android.graphics.Bitmap.Config.ARGB_8888
+    );
+    var canvas = new Packages.android.graphics.Canvas(dst);
+    var paint = new Packages.android.graphics.Paint();
+    var over = h % n;
+    var move = Math.floor(h / n);
+
+    for (var i = 0; i < n; i++) {
+      var sliceHeight = move;
+      var sourceY = h - move * (i + 1) - over;
+      var targetY = move * i;
+      if (i === 0) {
+        sliceHeight += over;
+      } else {
+        targetY += over;
+      }
+      if (sourceY < 0) sourceY = 0;
+      if (sourceY + sliceHeight > h) sliceHeight = h - sourceY;
+      if (targetY < 0) targetY = 0;
+      if (targetY + sliceHeight > h) sliceHeight = h - targetY;
+
+      canvas.drawBitmap(
+        bmp,
+        new Packages.android.graphics.Rect(0, sourceY, w, sourceY + sliceHeight),
+        new Packages.android.graphics.Rect(0, targetY, w, targetY + sliceHeight),
+        paint
+      );
+    }
+
+    var output = new Packages.java.io.ByteArrayOutputStream();
+    dst.compress(Packages.android.graphics.Bitmap.CompressFormat.PNG, 100, output);
+    var decoded = output.toByteArray();
+    source.put("jmdl", "ok r" + n + " " + pid + "/" + fn + " " + decoded.length);
+    return decoded;
+  } catch (e) {
+    try {
+      source.put("jmdl", "FAIL: " + String(e).substring(0, 120));
+    } catch (ignored) {}
+    return result;
+  } finally {
+    try { if (dst != null && !dst.isRecycled()) dst.recycle(); } catch (ignored2) {}
+    try { if (bmp != null && !bmp.isRecycled()) bmp.recycle(); } catch (ignored3) {}
+  }
+}
+
