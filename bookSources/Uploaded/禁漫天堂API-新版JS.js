@@ -113,9 +113,6 @@ var config = {
       "url": "https://www.cdngwc.cc/categories/filter?order=&c=another_other&o=mr"
     },
     {
-      "title": "3D",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=another_3d&o=mr"
-    },
     {
       "title": "韩漫",
       "url": "https://www.cdngwc.cc/categories/filter?order=&c=hanman&o=mr"
@@ -281,7 +278,7 @@ function jmExplorePath(url,page,sortKey,filters){
     single:{'全部':'single','汉化':'single_chinese','日文':'single_japanese','青年漫':'single_youth','去码':'single_no_mosaic','上色':'single_coloring'},
     short:{'全部':'short','汉化':'short_chinese','日文':'short_japanese','去码':'short_no_mosaic','上色':'short_coloring'},
     hanman:{'全部':'hanman','汉化':'hanman_chinese'},
-    meiman:{'全部':'meiman','18Scan':'meiman_18scan','Manhwa':'meiman_manhwa','Comic':'meiman_comic','其他':'meiman_other','Irodori':'meiman_irodori','Fakku':'meiman_fakku'}
+    meiman:{'全部':'meiman','18Scan':'meiman_18scan','Manhwa':'meiman_manhwa','Comic':'meiman_comic','其他':'meiman_other','Irodori':'meiman_irodori','Fakku':'meiman_fakku','3D':'3D'}
    };
    var selected=maps[group]&&maps[group][v];
    if(selected&&selected!==group)path=jmQuery(path,'c',selected);
@@ -327,16 +324,14 @@ function getExploreCategories(){
  header('其他');
  add('其他','another');
  add('其他漫画','another_other');
- add('3D','another_3d');
  header('韩漫');
  add('韩漫','hanman');
  header('美漫');
  add('美漫','meiman');
- add('3D','3D');
  add('Cosplay·独立分类','another_cosplay');
  try{
   var official=jmget(java,source,'/categories');var oc=official&&official.categories;
-  if(oc&&oc.length){var known={doujin:1,single:1,short:1,another:1,hanman:1,meiman:1,'3D':1,another_cosplay:1};var extras=[];
+  if(oc&&oc.length){var known={doujin:1,single:1,short:1,another:1,hanman:1,meiman:1,'3D':1,another_3d:1,another_cosplay:1};var extras=[];
    for(var oi=0;oi<oc.length;oi++){var item=oc[oi]||{};var slug=String(item.slug||'').trim();var label=String(item.name||'').trim();if(slug&&label&&!known[slug])extras.push({slug:slug,label:label});}
    if(extras.length){header('其他官方分类');for(var ex=0;ex<extras.length;ex++)add(extras[ex].label,extras[ex].slug);}
   }
@@ -399,7 +394,7 @@ function getExploreFilters(url){
  }];
  if(/[?&]c=meiman(?:&|$)/.test(u))return [{
   key:'meiman_type',label:'美漫类型',type:'single',
-  values:['全部','18Scan','Manhwa','Comic','其他','Irodori','Fakku']
+  values:['全部','18Scan','Manhwa','Comic','其他','Irodori','Fakku','3D']
  }];
  return [];
 }
