@@ -10,18 +10,7 @@ var config = {
   "header": "<js>(function(){var t;try{t=String(source.get('jmts')||'');}catch(e){t='';}if(t.length<5){t=String(Math.floor(Date.now()/1000));try{source.put('jmts',t);}catch(e){}}var u='Mozilla/5.0 (Linux; Android 13; abcdef123 Build/TQ1A.230305.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/114.0.5735.196 Safari/537.36';var o={};o.token=String(java.md5Encode(t+'185Hcomic3PAPP7R'));o.tokenparam=t+',2.1.7';o['user-agent']=u;o['X-Requested-With']='com.JMComic3.app';return JSON.stringify(o);})()</js>",
   "concurrentRate": "2/1000",
   "enabledCookieJar": true,
-  "loginUi": [
-    {
-      "name": "账号",
-      "type": "text",
-      "hint": "禁漫天堂账号"
-    },
-    {
-      "name": "密码",
-      "type": "password",
-      "hint": "禁漫天堂密码"
-    }
-  ],
+  "loginUi": [{"name":"账号","type":"text","action":""},{"name":"密码","type":"password","action":""},{"name":"🔑 登录","type":"button","action":"jmDoLogin()"},{"name":"✅ 检测登录态","type":"button","action":"jmLoginState()"},{"name":"🚪 清除登录","type":"button","action":"jmLogout()"},{"name":"🛰 API线路1 cdngwc.cc","type":"button","action":"jmSetApi(0)"},{"name":"🛰 API线路2 cdnhjk.net","type":"button","action":"jmSetApi(1)"},{"name":"🛰 API线路3 cdngwc.net","type":"button","action":"jmSetApi(2)"},{"name":"🛰 API线路4 cdngwc.club","type":"button","action":"jmSetApi(3)"},{"name":"🛰 API线路5 cdnutc.me","type":"button","action":"jmSetApi(4)"},{"name":"📡 自动选最快API","type":"button","action":"jmAutoHost()"},{"name":"🖼 图床1 jmapiproxy1","type":"button","action":"jmSetImg(0)"},{"name":"🖼 图床2 jmapiproxy2","type":"button","action":"jmSetImg(1)"},{"name":"🖼 图床3 msp2.proxy2","type":"button","action":"jmSetImg(2)"},{"name":"🖼 图床4 jmapinodeudzn","type":"button","action":"jmSetImg(3)"},{"name":"🔓 图解码开关(排查)","type":"button","action":"jmRawToggle()"},{"name":"🛰 线路·图诊断","type":"button","action":"java.longToast('API: '+jmhost(source)+' / 图床: '+jmimg(source)+' / 图诊断: '+(jmg(source,'jmdl')||'无'))"}],
   "exploreUrl": [
     {
       "title": "官方推荐",
@@ -606,3 +595,45 @@ function getContent(chapter, book, nextChapterUrl) {
   }
   return html;
 }
+
+
+/* 保留原书源登录、收藏线路及图像诊断操作 */
+
+function jmLoginRow(v){var m=(JMHS||'').split(',');for(var i=0;i<m.length;i++){if(String(m[i]).indexOf(v)>=0)return '线路'+(i+1)+': '+m[i];}return (jmg(source,'jmh')||'www.cdngwc.cc');}
+function jmSetHost(h){if(h==null||String(h).length<4){java.longToast('无效线路');return;}jmp(source,'jmh',String(h).trim());java.longToast('API线路已切换: '+h);}
+function jmImgProbe(h){try{var hd={};hd['user-agent']=JMU;hd['X-Requested-With']='com.JMComic3.app';var r=java.connect(String('https://'+h+'/media/albums/441923_3x4.jpg?v=1'),String(JSON.stringify(hd)));var b=String(gv(r,'body'));if(b.length>800)return true;}catch(e){try{var r2=java.connect(String('https://'+h+'/'));}catch(e2){}}return false;}
+function jmPick(k,label,list,i){var h=null;try{h=String(list[i]);}catch(e){}if(h==null||h.length<3){java.longToast(label+'线路无效');return 'no';}
+ jmp(source,k,h);
+ var t0=Date.now();var ok=false;
+ try{if(k==='jmim'){ok=jmImgProbe(h);}else{var r=jmget(java,source,'/setting');ok=(r!=null);}}catch(e){}
+ var ms=Date.now()-t0;
+ if(ok){java.longToast('✅ 已选'+label+'线路'+(i+1)+': '+h+' 延迟'+ms+'ms');}
+ else{java.longToast('⚠️ 已选'+label+'线路'+(i+1)+': '+h+' 测速失败 '+ms+'ms');}
+ return 'ok';
+}
+function jmSetApi(i){return jmPick('jmh','API',String(JMHS+',www.cdnutc.me').split(','),i);}
+function jmSetImg(i){return jmPick('jmim','图床',String(JMIMS).split(','),i);}
+function jmAutoHost(){var hs=String(JMHS+',www.cdnutc.me').split(',');var best=null;var bestMs=99999;for(var i=0;i<hs.length;i++){var h=hs[i];jmp(source,'jmh',h);var t0=Date.now();var ok=false;try{var r=jmget(java,source,'/setting');ok=(r!=null);}catch(e){}var ms=Date.now()-t0;if(ok&&ms<bestMs){bestMs=ms;best=h;}}if(best==null){java.longToast('所有API线路不可达');}else{jmp(source,'jmh',best);java.longToast('✅ 已选最快API: '+best+' '+bestMs+'ms');}return 'ok';}
+function jmLoginState(){var r=jmget(java,source,'/favorite?page=1&folder_id=0&o=mr');if(r==null){java.longToast('未登录或请求失败');return 'no';}var n=0;if(r.list!=null)n=r.list.length;if(r.folder_list!=null||r.count!=null){java.longToast('登录态有效，收藏夹 '+String(r.total||n)+' 本');return 'ok';}java.longToast('响应异常，可能未登录');return 'no';}
+function jmDoLogin(){var info=null;try{info=source.getLoginInfoMap();}catch(e){info=null;}var uid='';var pwd='';try{if(info!=null){var a1=info.get('账号');if(a1!=null)uid=String(a1);var p1=info.get('密码');if(p1!=null)pwd=String(p1);if(uid.length<1){var u2=info.get('account');if(u2!=null)uid=String(u2);}if(pwd.length<1){var p2=info.get('password');if(p2!=null)pwd=String(p2);}}}catch(e){}
+ if(uid.length<1||pwd.length<1){java.longToast('请先填写账号密码');return 'no';}
+ var ts=jmts(source);var hd=jmhead(java,source,ts,JMS);
+ var body='username='+java.encodeURI(uid)+'&password='+java.encodeURI(pwd);
+ try{
+  var resp=jmpost(java,'https://'+jmhost(source)+'/login',body,hd);
+  if(resp==null){java.longToast('登录请求失败(版本不兼容)');return 'no';}
+  var b=String(gv(resp,'body'));
+  var o=JSON.parse(b);
+  var s=String(o&&o.data?o.data:'');
+  if(s.length>1&&s.charAt(0)!=='{'&&s.charAt(0)!=='['){s=jmdec(java,s,ts);}
+  var d=JSON.parse(s);
+  if(d==null||d.uid==null){java.longToast('登录失败: '+String(d&&d.msg?d.msg:'响应异常'));return 'no';}
+  jmp(source,'jmu',String(d.username||uid));
+  java.longToast('登录成功: '+String(d.username||uid)+' (金币'+String(d.coin||'?')+')');
+  return 'ok';
+ }catch(e){java.longToast('登录失败(网络或账号错误): '+String(e).substring(0,80));return 'no';}
+}
+function jmRawToggle(){var r=jmg(source,'jmraw');if(String(r)==='1'){jmp(source,'jmraw','0');java.longToast('🖼 图解码: 已开启乱序还原');}else{jmp(source,'jmraw','1');java.longToast('🖼 图解码: 已降级为原图直显(排查模式)');}return 'ok';}
+function jmLogout(){try{var ck=cookie.removeCookie('https://'+jmhost(source));}catch(e){}try{jmp(source,'jmu','');}catch(e2){}java.longToast('已清除本线路登录Cookie');return 'ok';}
+function login(){var info=null;try{info=source.getLoginInfoMap();}catch(e){info=null;}var ok=false;try{if(info!=null){var a1=info.get('账号');if(a1!=null&&String(a1).length>0)ok=true;var a2=info.get('account');if(a2!=null&&String(a2).length>0)ok=true;}}catch(e2){}if(!ok){java.longToast('填写账号密码后点右侧“登录”按钮');}return 'ok';}
+
