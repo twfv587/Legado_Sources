@@ -29,7 +29,8 @@ var config = {
         "Referer": ROOT_URL + "/"
     }),
     enabledCookieJar: false,
-    enabledExplore: false,
+    enabledExplore: true,
+    exploreUrl: [],
     respondTime: 60000
 };
 
@@ -214,6 +215,47 @@ function search(key, page) {
         return [];
     }
     return parseSearchResults(html, url);
+}
+
+/* ------------------------------ 发现分类 ------------------------------ */
+
+/**
+ * 分类路由依据 18Comic 已公开的网页搜索路由格式：
+ * /search/photos/{category}?main_tag=0
+ * 分类 slug 使用站点分类标识，不把作者或普通标签伪装成分类。
+ */
+function getExploreCategories() {
+    return [
+        { title: "全部漫画", url: ROOT_URL + "/search/photos/all?main_tag=0" },
+        { title: "其他漫画", url: ROOT_URL + "/search/photos/another?main_tag=0" },
+        { title: "同人", url: ROOT_URL + "/search/photos/doujin?main_tag=0" },
+        { title: "韩漫", url: ROOT_URL + "/search/photos/hanman?main_tag=0" },
+        { title: "美漫", url: ROOT_URL + "/search/photos/meiman?main_tag=0" },
+        { title: "短篇", url: ROOT_URL + "/search/photos/short?main_tag=0" },
+        { title: "单本", url: ROOT_URL + "/search/photos/single?main_tag=0" }
+    ];
+}
+
+/**
+ * 发现页使用站点分类搜索页，列表卡片复用搜索结果解析。
+ * 分类页分页通过 page 参数交给网站服务端处理。
+ */
+function explore(url, page) {
+    var target = absoluteUrl(url || (ROOT_URL + "/search/photos/all?main_tag=0"));
+    var currentPage = Math.max(1, Number(page || 1));
+    if (/[?&]page=\\d+/i.test(target)) {
+        target = target.replace(/([?&]page=)\\d+/i, "$1" + currentPage);
+    } else {
+        target += (target.indexOf("?") >= 0 ? "&" : "?") + "page=" + currentPage;
+    }
+    var html = requestHtml(target);
+    if (!html) {
+        try { java.log("[18Comic发现] 分类页请求为空：" + target); } catch (ignored) {}
+        return [];
+    }
+    var items = parseSearchResults(html, target);
+    try { java.log("[18Comic发现] page=" + currentPage + " items=" + items.length + " url=" + target); } catch (ignored) {}
+    return items;
 }
 
 /* ------------------------------ 作品详情 ------------------------------ */
