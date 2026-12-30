@@ -30,7 +30,7 @@ var config = {
     }),
     enabledCookieJar: false,
     enabledExplore: true,
-    exploreUrl: "@js: JSON.stringify(getExploreCategories())",
+    exploreUrl: [],
     respondTime: 60000
 };
 
