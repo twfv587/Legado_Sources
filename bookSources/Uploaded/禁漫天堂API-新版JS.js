@@ -12,68 +12,7 @@ var config = {
   "enabledCookieJar": true,
   "loginUi": "@js:\nvar list=[];\nlist.push({\"name\":\"账号\",\"type\":\"text\",\"default\":\"\",\"helpText\":\"禁漫天堂账号\"});\nlist.push({\"name\":\"密码\",\"type\":\"password\",\"default\":\"\",\"helpText\":\"禁漫天堂密码\"});\nlist.push({\"name\":\"loginBtn\",\"type\":\"button\",\"action\":\"jmDoLogin()\",\"viewName\":\"\\\"🔑 登录\\\"\"});\nlist.push({\"name\":\"stateBtn\",\"type\":\"button\",\"action\":\"jmLoginState()\",\"viewName\":\"\\\"✅ 检测登录态\\\"\"});\nlist.push({\"name\":\"logoutBtn\",\"type\":\"button\",\"action\":\"jmLogout()\",\"viewName\":\"\\\"🚪 清除登录\\\"\"});\nlist.push({\"name\":\"api1\",\"type\":\"button\",\"action\":\"jmSetApi(0)\",\"viewName\":\"jmLoginLineLabel(0)\"});\nlist.push({\"name\":\"api2\",\"type\":\"button\",\"action\":\"jmSetApi(1)\",\"viewName\":\"jmLoginLineLabel(1)\"});\nlist.push({\"name\":\"api3\",\"type\":\"button\",\"action\":\"jmSetApi(2)\",\"viewName\":\"jmLoginLineLabel(2)\"});\nlist.push({\"name\":\"api4\",\"type\":\"button\",\"action\":\"jmSetApi(3)\",\"viewName\":\"jmLoginLineLabel(3)\"});\nlist.push({\"name\":\"api5\",\"type\":\"button\",\"action\":\"jmSetApi(4)\",\"viewName\":\"jmLoginLineLabel(4)\"});\nlist.push({\"name\":\"autoApi\",\"type\":\"button\",\"action\":\"jmAutoHost()\",\"viewName\":\"\\\"📡 自动选择最快 API\\\"\"});\nlist.push({\"name\":\"img1\",\"type\":\"button\",\"action\":\"jmSetImg(0)\",\"viewName\":\"\\\"🖼 图床1 jmapiproxy1\\\"\"});\nlist.push({\"name\":\"img2\",\"type\":\"button\",\"action\":\"jmSetImg(1)\",\"viewName\":\"\\\"🖼 图床2 jmapiproxy2\\\"\"});\nlist.push({\"name\":\"img3\",\"type\":\"button\",\"action\":\"jmSetImg(2)\",\"viewName\":\"\\\"🖼 图床3 msp2.proxy2\\\"\"});\nlist.push({\"name\":\"img4\",\"type\":\"button\",\"action\":\"jmSetImg(3)\",\"viewName\":\"\\\"🖼 图床4 jmapinodeudzn\\\"\"});\nlist.push({\"name\":\"rawToggle\",\"type\":\"button\",\"action\":\"jmRawToggle()\",\"viewName\":\"\\\"🔓 图解码排查开关\\\"\"});\nlist.push({\"name\":\"diagnostic\",\"type\":\"button\",\"action\":\"jmDiagnostic()\",\"viewName\":\"\\\"🛰 线路与图床诊断\\\"\"});\nJSON.stringify(list);",
   "loginUrl": "/* 禁漫登录与线路面板动作脚本 */\nvar JMS='185Hcomic3PAPP7R',JMV='2.1.7';\nvar JMU='Mozilla/5.0 (Linux; Android 13; abcdef123 Build/TQ1A.230305.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/114.0.5735.196 Safari/537.36';\nvar JMHS=['www.cdngwc.cc','www.cdnhjk.net','www.cdngwc.net','www.cdngwc.club','www.cdnutc.me'];\nvar JMIMS=['cdn-msp.jmapiproxy1.cc','cdn-msp.jmapiproxy2.cc','cdn-msp2.proxy2.cc','cdn-msp.jmapinodeudzn.net'];\nfunction jmStoreGet(k){try{var v=source.get(k);return v==null?'':String(v);}catch(e){return '';}}\nfunction jmStorePut(k,v){try{source.put(k,String(v));}catch(e){}}\nfunction jmLoginHost(){return jmStoreGet('jmh')||JMHS[0];}\nfunction jmLoginImg(){return jmStoreGet('jmim')||JMIMS[0];}\nfunction jmLoginTs(){var t=jmStoreGet('jmts');if(!t||t.length<5){t=String(Math.floor(Date.now()/1000));jmStorePut('jmts',t);}return t;}\nfunction jmLoginNewTs(){var t=String(Math.floor(Date.now()/1000));jmStorePut('jmts',t);return t;}\nfunction jmLoginHeaders(ts){var h={};h.token=String(java.md5Encode(ts+JMS));h.tokenparam=ts+','+JMV;h['user-agent']=JMU;h['X-Requested-With']='com.JMComic3.app';h['Content-Type']='application/x-www-form-urlencoded';return h;}\nfunction jmLoginResponseBody(r){try{var b=r.body;return String(typeof b==='function'?b.call(r):b||'');}catch(e){return '';}}\nfunction jmLoginDecode(s,ts){try{return String(java.aesBase64DecodeToString(String(s),String(java.md5Encode(ts+JMS)),'AES/ECB/PKCS5Padding',''));}catch(e){return null;}}\nfunction jmLoginPost(url,body,headers){try{return java.post(String(url),String(body),JSON.stringify(headers));}catch(e1){try{var m=new Packages.java.util.HashMap();for(var k in headers)m.put(String(k),String(headers[k]));return java.post(String(url),String(body),m);}catch(e2){return null;}}}\nfunction jmLoginRequest(path,post,body){var ts=jmLoginTs();for(var n=0;n<2;n++){try{var h=jmLoginHeaders(ts);var r=post?jmLoginPost('https://'+jmLoginHost()+path,body||'',h):java.connect('https://'+jmLoginHost()+path,JSON.stringify(h));if(!r)throw '响应为空';var o=JSON.parse(jmLoginResponseBody(r));if(o&&o.code===200){var d=String(o.data==null?'':o.data);if(d.length>1&&d.charAt(0)!=='{'&&d.charAt(0)!=='[')d=jmLoginDecode(d,ts);if(d==null||!d.length)throw '响应解密失败';return JSON.parse(d.length>1?d:'{}');}if(o&&o.code===401)throw '401 未登录';}catch(e){}ts=jmLoginNewTs();}return null;}\nfunction jmLoginRefresh(){try{java.reLoginView(false);}catch(e){}try{java.refreshExplore();}catch(e){}}\nfunction jmLoginLineLabel(i){var h=JMHS[i]||'';var mark=jmLoginHost()===h?'▶ ':'　';return JSON.stringify(mark+'API线路'+(i+1)+' '+h);}\nfunction jmLoginImageProbe(h){try{var hd={'user-agent':JMU,'X-Requested-With':'com.JMComic3.app'};var r=java.connect('https://'+h+'/media/albums/441923_3x4.jpg?v=1',JSON.stringify(hd));return jmLoginResponseBody(r).length>800;}catch(e){return false;}}\nfunction jmPickLoginLine(key,label,items,i){var h=items[i];if(!h){java.longToast(label+'线路无效');return 'no';}jmStorePut(key,h);var t=Date.now(),ok=false;try{ok=key==='jmim'?jmLoginImageProbe(h):jmLoginRequest('/setting',false,null)!=null;}catch(e){}var ms=Date.now()-t;java.longToast((ok?'✅':'⚠️')+' 已选择'+label+'线路'+(i+1)+'：'+h+' '+ms+'ms'+(ok?'':'（测速失败，已保存选择）'));jmLoginRefresh();return 'ok';}\nfunction jmSetApi(i){return jmPickLoginLine('jmh','API',JMHS,i);}\nfunction jmSetImg(i){return jmPickLoginLine('jmim','图床',JMIMS,i);}\nfunction jmAutoHost(){var old=jmLoginHost(),best='',bestMs=999999;for(var i=0;i<JMHS.length;i++){jmStorePut('jmh',JMHS[i]);var t=Date.now(),ok=jmLoginRequest('/setting',false,null)!=null,ms=Date.now()-t;if(ok&&ms<bestMs){best=JMHS[i];bestMs=ms;}}if(best){jmStorePut('jmh',best);java.longToast('✅ 最快 API：'+best+' '+bestMs+'ms');}else{jmStorePut('jmh',old);java.longToast('所有 API 线路测速失败，已恢复原线路：'+old);}jmLoginRefresh();return best?'ok':'no';}\nfunction jmLoginState(){var r=jmLoginRequest('/favorite?page=1&folder_id=0&o=mr',false,null);if(!r){java.longToast('未登录或请求失败');return 'no';}var n=r.list&&r.list.length||0;if(r.folder_list!=null||r.count!=null){java.longToast('登录态有效，收藏夹 '+String(r.total||n)+' 本');return 'ok';}java.longToast('响应异常，可能未登录');return 'no';}\nfunction jmDoLogin(){var info=null,uid='',pwd='';try{info=source.getLoginInfoMap();}catch(e){}try{if(info){var a=info.get('账号'),p=info.get('密码');if(a!=null)uid=String(a);if(p!=null)pwd=String(p);if(!uid){a=info.get('account');if(a!=null)uid=String(a);}if(!pwd){p=info.get('password');if(p!=null)pwd=String(p);}}}catch(e){}if(!uid||!pwd){java.longToast('请先填写账号和密码');return 'no';}var ts=jmLoginTs(),body='username='+java.encodeURI(uid)+'&password='+java.encodeURI(pwd),resp=jmLoginPost('https://'+jmLoginHost()+'/login',body,jmLoginHeaders(ts));if(!resp){java.longToast('登录请求失败：网络接口无响应');return 'no';}try{var o=JSON.parse(jmLoginResponseBody(resp));if(!o||o.code!==200){java.longToast('登录失败：'+String(o&&o.msg||('接口状态 '+(o?o.code:'无响应'))));return 'no';}var d=String(o.data==null?'':o.data);if(d.length>1&&d.charAt(0)!=='{'&&d.charAt(0)!=='[')d=jmLoginDecode(d,ts);if(!d){java.longToast('登录失败：响应解密失败');return 'no';}var user=JSON.parse(d);if(!user||user.uid==null){java.longToast('登录失败：账号或密码错误');return 'no';}jmStorePut('jmu',String(user.username||uid));java.longToast('登录成功：'+String(user.username||uid)+'（金币'+String(user.coin==null?'?':user.coin)+'）');jmLoginRefresh();return 'ok';}catch(e){java.longToast('登录失败：'+String(e).substring(0,100));return 'no';}}\nfunction jmRawToggle(){var v=jmStoreGet('jmraw');if(v==='1'){jmStorePut('jmraw','0');java.longToast('🖼 图解码：已开启乱序还原');}else{jmStorePut('jmraw','1');java.longToast('🖼 图解码：已切换原图直显排查模式');}jmLoginRefresh();return 'ok';}\nfunction jmLogout(){try{cookie.removeCookie('https://'+jmLoginHost());}catch(e){}jmStorePut('jmu','');java.longToast('已清除本线路登录 Cookie');jmLoginRefresh();return 'ok';}\nfunction jmDiagnostic(){java.longToast('API：'+jmLoginHost()+' / 图床：'+jmLoginImg()+' / 图诊断：'+(jmStoreGet('jmdl')||'无'));return 'ok';}\nfunction login(){return 'ok';}\n",
-  "exploreUrl": [
-    {
-      "title": "官方推荐",
-      "url": "https://www.cdngwc.cc/latest"
-    },
-    {
-      "title": "随机推荐",
-      "url": "https://www.cdngwc.cc/random_recommend"
-    },
-    {
-      "title": "完结连载·全部",
-      "url": "https://www.cdngwc.cc/serialization?type=all&date=0"
-    },
-    {
-      "title": "完结连载·日漫",
-      "url": "https://www.cdngwc.cc/serialization?type=manga&date=0"
-    },
-    {
-      "title": "完结连载·韩漫",
-      "url": "https://www.cdngwc.cc/serialization?type=hanman&date=0"
-    },
-    {
-      "title": "综合榜单",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=0&o=mr"
-    },
-    {
-      "title": "同人",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=doujin&o=mr"
-    },
-    {
-      "title": "单本",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=single&o=mr"
-    },
-    {
-      "title": "短篇",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=short&o=mr"
-    },
-    {
-      "title": "其他",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=another&o=mr"
-    },
-    {
-      "title": "其他漫画",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=another_other&o=mr"
-    },
-    {
-      "title": "韩漫",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=hanman&o=mr"
-    },
-    {
-      "title": "美漫",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=meiman&o=mr"
-    },
-    {
-      "title": "Cosplay",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=another_cosplay&o=mr"
-    },
-    {
-      "title": "我的收藏",
-      "url": "https://www.cdngwc.cc/favorite?folder_id=0&o=mr"
-    }
-  ]};
+  };
 
 
 var JMS='185Hcomic3PAPP7R';
@@ -216,17 +155,32 @@ function explore(url,page,sortKey,filters){
  return jmToBooks(data);
 }
 function getExploreCategories(){
- var out=[];var H=jmSourceHost();
- function header(t){out.push({title:t,type:'text',style:{layout_flexBasisPercent:1}});}
- function add(t,c){out.push({title:t,type:'url',url:'https://'+H+'/categories/filter?order=&c='+encodeURIComponent(c)+'&o=mr'});}
+ var out=[];var H=jmSourceHost();var seenUrls={},seenHeaders={};
+ function pushUnique(item){
+  if(!item)return;
+  if(item.type==='text'){
+   var hk=String(item.title||'').trim();
+   if(!hk||seenHeaders[hk])return;
+   seenHeaders[hk]=true;out.push(item);return;
+  }
+  var u=String(item.url||'').trim();
+  if(u){
+   u=u.replace(/^https?:\/\//i,'').replace(/#.*$/,'').replace(/\/$/,'');
+   if(seenUrls[u])return;
+   seenUrls[u]=true;
+  }
+  out.push(item);
+ }
+ function header(t){pushUnique({title:t,type:'text',style:{layout_flexBasisPercent:1}});}
+ function add(t,c){pushUnique({title:t,type:'url',url:'https://'+H+'/categories/filter?order=&c='+encodeURIComponent(c)+'&o=mr'});}
  header('官方推荐');
- out.push({title:'最新更新',url:'https://'+H+'/latest'});
- out.push({title:'随机推荐（单页）',url:'https://'+H+'/random_recommend'});
+ pushUnique({title:'最新更新',url:'https://'+H+'/latest'});
+ pushUnique({title:'随机推荐（单页）',url:'https://'+H+'/random_recommend'});
  var ser=[['all','全部'],['manga','日漫'],['hanman','韩漫']];
- for(var si=0;si<ser.length;si++)out.push({title:'完结连载·'+ser[si][1],url:'https://'+H+'/serialization?type='+ser[si][0]+'&date=0'});
+ for(var si=0;si<ser.length;si++)pushUnique({title:'完结连载·'+ser[si][1],url:'https://'+H+'/serialization?type='+ser[si][0]+'&date=0'});
  try{
   var wk=jmget(java,source,'/week');var cats=wk&&wk.categories;var types=wk&&wk.type;
-  if(cats&&cats.length&&types&&types.length){header('每周必看');for(var i=0;i<cats.length;i++){var c=cats[i]||{};var id=String(c.id||'');var title=String(c.title||'');if(!id||!title)continue;for(var j=0;j<types.length;j++){var t=types[j]||{};if(t.id==null||t.title==null)continue;out.push({title:'每周必看·'+title+(c.time?'·'+String(c.time):'')+'·'+String(t.title),url:'https://'+H+'/week/filter?id='+encodeURIComponent(id)+'&type='+encodeURIComponent(String(t.id))});}}}
+  if(cats&&cats.length&&types&&types.length){header('每周必看');for(var i=0;i<cats.length;i++){var c=cats[i]||{};var id=String(c.id||'');var title=String(c.title||'');if(!id||!title)continue;for(var j=0;j<types.length;j++){var t=types[j]||{};if(t.id==null||t.title==null)continue;pushUnique({title:'每周必看·'+title+(c.time?'·'+String(c.time):'')+'·'+String(t.title),url:'https://'+H+'/week/filter?id='+encodeURIComponent(id)+'&type='+encodeURIComponent(String(t.id))});}}}
  }catch(e){}
  header('综合排行榜');
  add('综合榜单','0');
@@ -268,14 +222,14 @@ function getExploreCategories(){
      else label=String(value==null?'':value);
      label=label.trim();
      if(!label)continue;
-     out.push({title:label,url:'https://'+H+'/search?search_query='+encodeURIComponent(label)+'&main_tag=0&o=mr&t=a'});
+     pushUnique({title:label,url:'https://'+H+'/search?search_query='+encodeURIComponent(label)+'&main_tag=0&o=mr&t=a'});
     }
    }
   }
  }catch(tagError){}
  header('我的收藏');
- out.push({title:'全部收藏·默认夹',url:'https://'+H+'/favorite?folder_id=0&o=mr'});
- try{var fo=jmget(java,source,'/favorite?page=1&folder_id=0&o=mr');var folders=fo&&fo.folder_list;if(folders&&folders.length){for(var fi=0;fi<folders.length;fi++){var f=folders[fi]||{};var fid=String(f.FID||f['0']||'');var fn=String(f.name||f['2']||('收藏夹'+(fi+1)));if(fid&&fid!=='0')out.push({title:'收藏夹·'+fn,url:'https://'+H+'/favorite?folder_id='+encodeURIComponent(fid)+'&o=mr'});}}}catch(e3){}
+ pushUnique({title:'全部收藏·默认夹',url:'https://'+H+'/favorite?folder_id=0&o=mr'});
+ try{var fo=jmget(java,source,'/favorite?page=1&folder_id=0&o=mr');var folders=fo&&fo.folder_list;if(folders&&folders.length){for(var fi=0;fi<folders.length;fi++){var f=folders[fi]||{};var fid=String(f.FID||f['0']||'');var fn=String(f.name||f['2']||('收藏夹'+(fi+1)));if(fid&&fid!=='0')pushUnique({title:'收藏夹·'+fn,url:'https://'+H+'/favorite?folder_id='+encodeURIComponent(fid)+'&o=mr'});}}}catch(e3){}
  return out;
 }
 function getExploreSorts(url){
