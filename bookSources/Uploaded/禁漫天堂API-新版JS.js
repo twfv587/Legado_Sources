@@ -251,7 +251,7 @@ function jmpid(U){var i=U.indexOf('/media/photos/');if(i<0)return null;
 
 
 
-/* 禁漫天堂 API 纯 JS 入口。网络、签名、AES、图片解码继续复用 jsLib 与 ruleContent.imageDecode。 */
+/* 禁漫天堂 API 纯 JS 入口。网络、签名与 AES 继续复用 jsLib；图片分片还原由 imageDecode 钩子处理。 */
 function jmSourceHost(){return jmhost(source);}
 function jmToBooks(data){
  var raw=jmcat(java,source,data)||[];var out=[];
