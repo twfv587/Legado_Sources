@@ -271,7 +271,7 @@ function jmExplorePath(url,page,sortKey,filters){
  else if(path.indexOf('/random_recommend')!==0){path=jmQuery(path,'page',page||1);}
  if(sortKey)path=jmQuery(path,'o',sortKey);
  if(path.indexOf('/categories/filter')>=0&&filters){
-  var categoryMatch=path.match(/[?&]c=(doujin|single|meiman)(?:&|$)/);
+  var categoryMatch=path.match(/[?&]c=(doujin|single|short|hanman|meiman)(?:&|$)/);
   if(categoryMatch){
    var group=categoryMatch[1];
    var filterKey=group+'_type';
@@ -279,6 +279,8 @@ function jmExplorePath(url,page,sortKey,filters){
    var maps={
     doujin:{'全部':'doujin','CG':'doujin_CG','汉化':'doujin_chinese','日文':'doujin_japanese','去码':'doujin_no_mosaic','上色':'doujin_coloring'},
     single:{'全部':'single','汉化':'single_chinese','日文':'single_japanese','青年漫':'single_youth','去码':'single_no_mosaic','上色':'single_coloring'},
+    short:{'全部':'short','汉化':'short_chinese','日文':'short_japanese','去码':'short_no_mosaic','上色':'short_coloring'},
+    hanman:{'全部':'hanman','汉化':'hanman_chinese'},
     meiman:{'全部':'meiman','18Scan':'meiman_18scan','Manhwa':'meiman_manhwa','Comic':'meiman_comic','其他':'meiman_other','Irodori':'meiman_irodori','Fakku':'meiman_fakku'}
    };
    var selected=maps[group]&&maps[group][v];
@@ -322,15 +324,12 @@ function getExploreCategories(){
  add('单本','single');
  header('短篇');
  add('短篇','short');
- var sho=[['汉化','chinese'],['日文','japanese'],['去码','no_mosaic'],['上色','coloring']];
- for(var sh=0;sh<sho.length;sh++)add('短篇·'+sho[sh][0],'short_'+sho[sh][1]);
  header('其他');
  add('其他','another');
  add('其他漫画','another_other');
  add('3D','another_3d');
  header('韩漫');
  add('韩漫','hanman');
- add('韩漫·汉化','hanman_chinese');
  header('美漫');
  add('美漫','meiman');
  add('3D·独立分类','3D');
@@ -389,6 +388,14 @@ function getExploreFilters(url){
  if(/[?&]c=single(?:&|$)/.test(u))return [{
   key:'single_type',label:'单本类型',type:'single',
   values:['全部','汉化','日文','青年漫','去码','上色']
+ }];
+ if(/[?&]c=short(?:&|$)/.test(u))return [{
+  key:'short_type',label:'短篇类型',type:'single',
+  values:['全部','汉化','日文','去码','上色']
+ }];
+ if(/[?&]c=hanman(?:&|$)/.test(u))return [{
+  key:'hanman_type',label:'韩漫类型',type:'single',
+  values:['全部','汉化']
  }];
  if(/[?&]c=meiman(?:&|$)/.test(u))return [{
   key:'meiman_type',label:'美漫类型',type:'single',
