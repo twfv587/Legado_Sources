@@ -263,13 +263,18 @@ function jmQuery(path,key,value){
  if(re.test(path))return path.replace(re,'$1'+key+'='+encodeURIComponent(String(value)));
  return path+(path.indexOf('?')>=0?'&':'?')+key+'='+encodeURIComponent(String(value));
 }
-function jmExplorePath(url,page,sortKey){
+function jmExplorePath(url,page,sortKey,filters){
  var path=String(url||'').replace(/^https?:\/\/[^/]+/i,'');
  if(path.indexOf('/')!==0)path='/'+path;
  path=path.replace(/\{\{page\}\}/g,String(page||1));
  if(path.indexOf('/latest')===0){var apiPage=Math.max(0,(parseInt(page,10)||1)-1);path=jmQuery(path,'page',apiPage);}
  else if(path.indexOf('/random_recommend')!==0){path=jmQuery(path,'page',page||1);}
  if(sortKey)path=jmQuery(path,'o',sortKey);
+ if(path.indexOf('/categories/filter')>=0&&/[?&]c=doujin(?:&|$)/.test(path)&&filters){
+  var v=String(filters.doujin_type||'');
+  var map={'全部':'doujin','CG':'doujin_CG','汉化':'doujin_chinese','日文':'doujin_japanese','去码':'doujin_no_mosaic','上色':'doujin_coloring'};
+  if(map[v]&&map[v]!=='doujin')path=jmQuery(path,'c',map[v]);
+ }
  return path;
 }
 function search(key,page){
@@ -280,7 +285,7 @@ function search(key,page){
  return jmToBooks(data);
 }
 function explore(url,page,sortKey,filters){
- var path=jmExplorePath(url,page,sortKey);
+ var path=jmExplorePath(url,page,sortKey,filters);
  var data=jmget(java,source,path);
  if(data==null)return [];
  if(path.indexOf('/latest')===0||path.indexOf('/random_recommend')===0)data={content:data};
@@ -303,8 +308,6 @@ function getExploreCategories(){
  add('综合榜单','0');
  header('同人');
  add('同人','doujin');
- var dou=[['CG','CG'],['汉化','chinese'],['日文','japanese'],['去码','no_mosaic'],['上色','coloring']];
- for(var d=0;d<dou.length;d++)add('同人·'+dou[d][0],'doujin_'+dou[d][1]);
  header('单本');
  add('单本','single');
  var sin=[['汉化','chinese'],['日文','japanese'],['青年漫','youth'],['去码','no_mosaic'],['上色','coloring']];
@@ -361,12 +364,25 @@ function getExploreCategories(){
  return out;
 }
 function getExploreSorts(url){
- var u=String(url||'');if(u.indexOf('/categories/filter')<0&&u.indexOf('/favorite')<0)return [];
+ var u=String(url||'');
+ var isCategory=u.indexOf('/categories/filter')>=0;
+ var isTagSearch=u.indexOf('/search')>=0&&u.indexOf('search_query=')>=0;
+ var isFavorite=u.indexOf('/favorite')>=0;
+ if(!isCategory&&!isTagSearch&&!isFavorite)return [];
  var a=[{key:'mr',label:'最新',default:true},{key:'mv',label:'最多观看'},{key:'mp',label:'最多图片'},{key:'tf',label:'最多收藏'}];
- if(/[?&]c=0(?:&|$)/.test(u))a.push({key:'mv_t',label:'日榜'},{key:'mv_w',label:'周榜'},{key:'mv_m',label:'月榜'});
+ if(isCategory&&/[?&]c=0(?:&|$)/.test(u))a.push({key:'mv_t',label:'日榜'},{key:'mv_w',label:'周榜'},{key:'mv_m',label:'月榜'});
  return a;
 }
-function getExploreFilters(url){return [];}
+function getExploreFilters(url){
+ var u=String(url||'');
+ if(u.indexOf('/categories/filter')<0||!/[?&]c=doujin(?:&|$)/.test(u))return [];
+ return [{
+  key:'doujin_type',
+  label:'同人类型',
+  type:'single',
+  values:['全部','CG','汉化','日文','去码','上色']
+ }];
+}
 function getBookInfo(book){
  var legacy=(function(){
  try{
