@@ -13,7 +13,7 @@
  * 分类标签保留真实 genreUrl，供 App 的分类标签跳转能力使用。
  */
 
-var ROOT_URL = "https://18comic6.net";
+var ROOT_URL = "https://18comic05.net";
 var UA = "Mozilla/5.0 (Linux; Android 16; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
 
 var config = {
@@ -370,24 +370,18 @@ function getBookInfo(book) {
         }
     }
 
+    // 不复制 book.variable：部分 Android JS 引擎会把已序列化变量暴露为
+    // Java byte[] 包装对象（含 bytes/class=null），复制其属性会触发
+    // ConcurrentHashMap.putAll 的 NullPointerException。
+    // 根据当前详情页重新构建纯字符串变量，避免混入 Java 包装对象。
     var variable = {};
-    try {
-        var oldVariable = book.variable;
-        if (typeof oldVariable === "string") oldVariable = JSON.parse(oldVariable || "{}");
-        if (oldVariable && typeof oldVariable === "object") {
-            for (var key in oldVariable) {
-                if (Object.prototype.hasOwnProperty.call(oldVariable, key)) variable[key] = oldVariable[key];
-            }
-        }
-    } catch (ignored) {}
-
     for (var av = 0; av < authors.length; av++) {
-        variable["profileUrl:" + authors[av]] = authorUrls[av];
+        if (authorUrls[av]) variable["profileUrl:" + authors[av]] = String(authorUrls[av]);
     }
     for (var gv = 0; gv < genres.length; gv++) {
-        if (genreUrls[gv]) variable["genreUrl:" + genres[gv]] = genreUrls[gv];
+        if (genreUrls[gv]) variable["genreUrl:" + genres[gv]] = String(genreUrls[gv]);
     }
-    if (authors.length) variable.profileUrl = authorUrls[0];
+    if (authors.length && authorUrls[0]) variable.profileUrl = String(authorUrls[0]);
 
     var intro = "";
     var description = doc.selectFirst("meta[name='description']");
