@@ -327,9 +327,14 @@ function getBookInfo(book) {
 
     var title = firstText(doc, ["h1", ".video-title", "meta[property='og:title']"]);
     var cover = "";
-    var ogImage = doc.selectFirst("meta[property='og:image']");
-    if (ogImage) cover = absoluteUrl(attrOf(ogImage, "content"), url);
+    // 详情页真实作品封面：优先使用站点明确标记的 itemprop=image，
+    // 避免 og:image 在部分页面返回站点 Logo。
+    cover = getImageUrl(doc.selectFirst(".show_zoom img[itemprop='image']"), url);
     if (!cover) cover = getImageUrl(doc.selectFirst(".thumb-overlay img, .album-cover img"), url);
+    if (!cover) {
+        var ogImage = doc.selectFirst("meta[property='og:image']");
+        if (ogImage) cover = absoluteUrl(attrOf(ogImage, "content"), url);
+    }
 
     var authors = [];
     var authorUrls = [];
