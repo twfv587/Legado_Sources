@@ -41,68 +41,12 @@ var config = {
       "url": "https://www.cdngwc.cc/categories/filter?order=&c=doujin&o=mr"
     },
     {
-      "title": "同人·CG",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=doujin_CG&o=mr"
-    },
-    {
-      "title": "同人·汉化",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=doujin_chinese&o=mr"
-    },
-    {
-      "title": "同人·日文",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=doujin_japanese&o=mr"
-    },
-    {
-      "title": "同人·去码",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=doujin_no_mosaic&o=mr"
-    },
-    {
-      "title": "同人·上色",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=doujin_coloring&o=mr"
-    },
-    {
       "title": "单本",
       "url": "https://www.cdngwc.cc/categories/filter?order=&c=single&o=mr"
     },
     {
-      "title": "单本·汉化",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=single_chinese&o=mr"
-    },
-    {
-      "title": "单本·日文",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=single_japanese&o=mr"
-    },
-    {
-      "title": "单本·青年漫",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=single_youth&o=mr"
-    },
-    {
-      "title": "单本·去码",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=single_no_mosaic&o=mr"
-    },
-    {
-      "title": "单本·上色",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=single_coloring&o=mr"
-    },
-    {
       "title": "短篇",
       "url": "https://www.cdngwc.cc/categories/filter?order=&c=short&o=mr"
-    },
-    {
-      "title": "短篇·汉化",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=short_chinese&o=mr"
-    },
-    {
-      "title": "短篇·日文",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=short_japanese&o=mr"
-    },
-    {
-      "title": "短篇·去码",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=short_no_mosaic&o=mr"
-    },
-    {
-      "title": "短篇·上色",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=short_coloring&o=mr"
     },
     {
       "title": "其他",
@@ -117,36 +61,8 @@ var config = {
       "url": "https://www.cdngwc.cc/categories/filter?order=&c=hanman&o=mr"
     },
     {
-      "title": "韩漫·汉化",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=hanman_chinese&o=mr"
-    },
-    {
       "title": "美漫",
       "url": "https://www.cdngwc.cc/categories/filter?order=&c=meiman&o=mr"
-    },
-    {
-      "title": "美漫·18Scan",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=meiman_18scan&o=mr"
-    },
-    {
-      "title": "美漫·Manhwa",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=meiman_manhwa&o=mr"
-    },
-    {
-      "title": "美漫·Comic",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=meiman_comic&o=mr"
-    },
-    {
-      "title": "美漫·其他",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=meiman_other&o=mr"
-    },
-    {
-      "title": "美漫·Irodori",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=meiman_irodori&o=mr"
-    },
-    {
-      "title": "美漫·Fakku",
-      "url": "https://www.cdngwc.cc/categories/filter?order=&c=meiman_fakku&o=mr"
     },
     {
       "title": "Cosplay",
@@ -156,8 +72,7 @@ var config = {
       "title": "我的收藏",
       "url": "https://www.cdngwc.cc/favorite?folder_id=0&o=mr"
     }
-  ]
-};
+  ]};
 
 
 var JMS='185Hcomic3PAPP7R';
