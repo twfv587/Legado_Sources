@@ -35,7 +35,7 @@
   },
   "ruleExplore": {
     "author": "$.author",
-    "bookList": "@js:\n(function(){var out=[];\n try{\n  var bu=String(baseUrl||'');\n  var path=bu;var pi=bu.indexOf('/categories');var fi=bu.indexOf('/favorite');\n  if(pi>=0){path=bu.substring(pi);}else if(fi>=0){path=bu.substring(fi);}\n  var latest=path.indexOf('/latest')===0;\n  var random=path.indexOf('/random_recommend')===0;\n  if(latest){var pm=path.match(/[?&]page=(\\\\d+)/);var pn=pm?parseInt(pm[1],10):1;path='/latest?page='+Math.max(0,(pn||1)-1);}\n  var obj=jmget(java,source,path);\n  if(obj==null)return out;\n  if(latest||random){obj={content:obj};}\n  out=jmcat(java,source,obj);\n  if(out==null)out=[];\n }catch(e){out=[];}\n return out;\n})()",
+    "bookList": "@js:\n(function(){var out=[];\n try{\n  var bu=String(baseUrl||'');\n  var path=bu;var pi=bu.indexOf('/categories');var fi=bu.indexOf('/favorite');\n  if(pi>=0){path=bu.substring(pi);}else if(fi>=0){path=bu.substring(fi);}\n  var latest=path.indexOf('/latest')===0;\n  var random=path.indexOf('/random_recommend')===0;\n  if(latest){var pm=path.match(/[?&]page=(\\d+)/);var pn=pm?parseInt(pm[1],10):1;path='/latest?page='+Math.max(0,(pn||1)-1);}\n  var obj=jmget(java,source,path);\n  if(obj==null)return out;\n  if(latest||random){obj={content:obj};}\n  out=jmcat(java,source,obj);\n  if(out==null)out=[];\n }catch(e){out=[];}\n return out;\n})()",
     "bookUrl": "$.url",
     "coverUrl": "$.cover",
     "intro": "$.ep",
