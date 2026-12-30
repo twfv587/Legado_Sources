@@ -222,7 +222,7 @@ function getExploreCategories(){
      else label=String(value==null?'':value);
      label=label.trim();
      if(!label)continue;
-     pushUnique({title:label,url:'https://'+H+'/search?search_query='+encodeURIComponent(label)+'&main_tag=0&o=mr&t=a'});
+     pushUnique({title:label,url:'https://'+H+'/search?search_query='+encodeURIComponent(label)+'&main_tag=3&o=mr&t=a'});
     }
    }
   }
@@ -267,6 +267,23 @@ function getExploreFilters(url){
  }];
  return [];
 }
+function jmCategoryGenreUrl(category,host){
+ var c=category&&typeof category==='object'?category:{};
+ var title=String(c.title||c.name||(category==null?'':category)).trim();
+ var slug=String(c.slug||c.category_slug||c.url_slug||'').trim();
+ var maps={
+  '同人':'doujin','同人本':'doujin','单本':'single','单本漫画':'single',
+  '短篇':'short','短篇漫画':'short','其他':'another','其他漫画':'another',
+  '韩漫':'hanman','韩国漫画':'hanman','美漫':'meiman','欧美漫画':'meiman',
+  '全部':'0','综合':'0'
+ };
+ if(!slug&&title)slug=maps[title]||'';
+ if(slug){
+  return 'https://'+host+'/categories/filter?order=&c='+encodeURIComponent(slug)+'&o=mr';
+ }
+ // 未知分类没有可确认的分类 slug 时，退回站内搜索，仍进入本书源作品列表。
+ return 'https://'+host+'/search?search_query='+encodeURIComponent(title)+'&main_tag=0&o=mr&t=a';
+}
 function getBookInfo(book){
  var legacy=(function(){
  try{
@@ -286,7 +303,25 @@ function getBookInfo(book){
   var desc=String(a.description||'');
   var lc='';if(a.series!=null&&a.series.length){lc=String(a.series[a.series.length-1].name||'');}
   var views=String(a.total_views||'');
-  var cat='';if(a.category!=null)cat=String(a.category.title||'');
+  var cat='';if(a.category!=null)cat=String(a.category.title||a.category.name||a.category||'');
+  var genreNames=[];
+  if(a.tags!=null&&a.tags.length){
+   for(var gi=0;gi<a.tags.length;gi++){
+    var gn=String(a.tags[gi]||'').trim();
+    if(gn&&genreNames.indexOf(gn)<0)genreNames.push(gn);
+   }
+  }
+  if(cat&&genreNames.indexOf(cat)<0)genreNames.push(cat);
+  var kind=genreNames.join(',');
+  var variable={};
+  for(var gk=0;gk<genreNames.length;gk++){
+   var genreName=genreNames[gk];
+   if(cat&&genreName===cat){
+    variable['genreUrl:'+genreName]=jmCategoryGenreUrl(a.category,hosts);
+   }else{
+    variable['genreUrl:'+genreName]='https://'+hosts+'/search?search_query='+encodeURIComponent(genreName)+'&main_tag=3&o=mr&t=a';
+   }
+  }
   jmp(source,'jmalb_'+id,JSON.stringify({id:id,name:String(a.name||''),author:au,tags:tags,series:(a.series||[]),desc:desc,imgH:imgH}));
   var info=desc;
   if(views.length)info+=nl+'观看: '+views;
@@ -335,14 +370,14 @@ function getBookInfo(book){
   pnl+='function jmfav(i){try{var f=FAVS[i]||{};var fid=String(f.FID||f['+Q+'0'+Q+']||'+q1+'0'+q1+');if(fid.length<1){fid='+q1+'0'+q1+';}var b='+q1+'aid='+q1+'+AID+'+q1+'&folder_id='+q1+'+fid;var r=java.post('+q1+'https://'+q1+'+HOST+'+q1+'/favorite'+q1+',b,hd());var s=String(r);var o=null;try{o=JSON.parse(s);}catch(e2){}if(o&&o.code===200){java.longToast('+q1+'✔ 已提交收藏['+q1+'+FN+'+q1+']'+q1+'+((fid!=='+q1+'0'+q1+')?('+q1+'夹'+q1+'+fid):'+q1+'默认夹'+q1+')+'+q1+': 下拉刷新详情页可见'+q1+');}else if(o&&o.code===401){java.longToast('+q1+'未登录，收藏失败'+q1+');}else{java.longToast('+q1+'收藏请求异常: '+q1+'+(s||'+q1+''+q1+').substring(0,60));}}catch(e){java.longToast('+q1+'收藏出错: '+q1+'+String(e).substring(0,80));}}';
   pnl+='</script></body></html></useweb>';
   info=pnl;
-  var out={};out.name=String(a.name||'');out.author=au;out.tags=tags;out.cover=cv;out.toc='https://'+hosts+'/album?id='+id;out.aid=id;out.views=views;out.lc=lc;out.fav=(a.is_favorite===true);out.like=(a.liked===true);out.desc=info;
+  var out={};out.name=String(a.name||'');out.author=au;out.tags=tags;out.kind=kind;out.variable=variable;out.cover=cv;out.toc='https://'+hosts+'/album?id='+id;out.aid=id;out.views=views;out.lc=lc;out.fav=(a.is_favorite===true);out.like=(a.liked===true);out.desc=info;
   return String(JSON.stringify(out));
  }catch(e){
   return String(JSON.stringify({name:'加载异常',author:'',tags:'',cover:'',toc:'',aid:'',views:'',lc:'',fav:false,like:false,desc:String(e).substring(0,120)}));
  }
 })();
  if(typeof legacy==='string'){try{legacy=JSON.parse(legacy);}catch(parseError){legacy={name:'加载异常',author:'',tags:'',cover:'',toc:'',lc:'',desc:'详情数据解析失败'};}}
- return {name:legacy.name,author:legacy.author,kind:legacy.tags,coverUrl:legacy.cover,tocUrl:legacy.toc,latestChapterTitle:legacy.lc,intro:legacy.desc};
+ return {name:legacy.name,author:legacy.author,kind:legacy.kind||legacy.tags,coverUrl:legacy.cover,tocUrl:legacy.toc,latestChapterTitle:legacy.lc,intro:legacy.desc,variable:legacy.variable||{}};
 }
 function getChapters(book){
  var raw=(function(){var out=[];
