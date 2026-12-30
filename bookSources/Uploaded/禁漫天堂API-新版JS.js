@@ -270,10 +270,20 @@ function jmExplorePath(url,page,sortKey,filters){
  if(path.indexOf('/latest')===0){var apiPage=Math.max(0,(parseInt(page,10)||1)-1);path=jmQuery(path,'page',apiPage);}
  else if(path.indexOf('/random_recommend')!==0){path=jmQuery(path,'page',page||1);}
  if(sortKey)path=jmQuery(path,'o',sortKey);
- if(path.indexOf('/categories/filter')>=0&&/[?&]c=doujin(?:&|$)/.test(path)&&filters){
-  var v=String(filters.doujin_type||'');
-  var map={'全部':'doujin','CG':'doujin_CG','汉化':'doujin_chinese','日文':'doujin_japanese','去码':'doujin_no_mosaic','上色':'doujin_coloring'};
-  if(map[v]&&map[v]!=='doujin')path=jmQuery(path,'c',map[v]);
+ if(path.indexOf('/categories/filter')>=0&&filters){
+  var categoryMatch=path.match(/[?&]c=(doujin|single|meiman)(?:&|$)/);
+  if(categoryMatch){
+   var group=categoryMatch[1];
+   var filterKey=group+'_type';
+   var v=String(filters[filterKey]||'');
+   var maps={
+    doujin:{'全部':'doujin','CG':'doujin_CG','汉化':'doujin_chinese','日文':'doujin_japanese','去码':'doujin_no_mosaic','上色':'doujin_coloring'},
+    single:{'全部':'single','汉化':'single_chinese','日文':'single_japanese','青年漫':'single_youth','去码':'single_no_mosaic','上色':'single_coloring'},
+    meiman:{'全部':'meiman','18Scan':'meiman_18scan','Manhwa':'meiman_manhwa','Comic':'meiman_comic','其他':'meiman_other','Irodori':'meiman_irodori','Fakku':'meiman_fakku'}
+   };
+   var selected=maps[group]&&maps[group][v];
+   if(selected&&selected!==group)path=jmQuery(path,'c',selected);
+  }
  }
  return path;
 }
@@ -310,8 +320,6 @@ function getExploreCategories(){
  add('同人','doujin');
  header('单本');
  add('单本','single');
- var sin=[['汉化','chinese'],['日文','japanese'],['青年漫','youth'],['去码','no_mosaic'],['上色','coloring']];
- for(var s=0;s<sin.length;s++)add('单本·'+sin[s][0],'single_'+sin[s][1]);
  header('短篇');
  add('短篇','short');
  var sho=[['汉化','chinese'],['日文','japanese'],['去码','no_mosaic'],['上色','coloring']];
@@ -325,8 +333,6 @@ function getExploreCategories(){
  add('韩漫·汉化','hanman_chinese');
  header('美漫');
  add('美漫','meiman');
- var mea=[['18Scan','18scan'],['Manhwa','manhwa'],['Comic','comic'],['其他','other'],['Irodori','irodori'],['Fakku','fakku']];
- for(var m=0;m<mea.length;m++)add('美漫·'+mea[m][0],'meiman_'+mea[m][1]);
  add('3D·独立分类','3D');
  add('Cosplay·独立分类','another_cosplay');
  try{
@@ -375,13 +381,20 @@ function getExploreSorts(url){
 }
 function getExploreFilters(url){
  var u=String(url||'');
- if(u.indexOf('/categories/filter')<0||!/[?&]c=doujin(?:&|$)/.test(u))return [];
- return [{
-  key:'doujin_type',
-  label:'同人类型',
-  type:'single',
+ if(u.indexOf('/categories/filter')<0)return [];
+ if(/[?&]c=doujin(?:&|$)/.test(u))return [{
+  key:'doujin_type',label:'同人类型',type:'single',
   values:['全部','CG','汉化','日文','去码','上色']
  }];
+ if(/[?&]c=single(?:&|$)/.test(u))return [{
+  key:'single_type',label:'单本类型',type:'single',
+  values:['全部','汉化','日文','青年漫','去码','上色']
+ }];
+ if(/[?&]c=meiman(?:&|$)/.test(u))return [{
+  key:'meiman_type',label:'美漫类型',type:'single',
+  values:['全部','18Scan','Manhwa','Comic','其他','Irodori','Fakku']
+ }];
+ return [];
 }
 function getBookInfo(book){
  var legacy=(function(){
