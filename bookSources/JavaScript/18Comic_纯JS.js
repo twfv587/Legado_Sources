@@ -271,8 +271,20 @@ function explore(url, page) {
         try { java.log("[18Comic发现] 分类页请求为空：" + target); } catch (ignored) {}
         return [];
     }
+    var diagnostic = "";
+    try {
+        var diagnosticDoc = parseDoc(html, target);
+        diagnostic = " htmlLength=" + html.length +
+            " title=" + textOf(diagnosticDoc.selectFirst("title")).substring(0, 100) +
+            " well=" + diagnosticDoc.select(".well").size() +
+            " thumbOverlay=" + diagnosticDoc.select(".thumb-overlay").size() +
+            " albumLinks=" + diagnosticDoc.select("a[href*='/album/']").size();
+        if (html.length < 1200) diagnostic += " htmlHead=" + html.substring(0, 500).replace(/\\s+/g, " ");
+    } catch (diagnosticError) {
+        diagnostic = " diagnosticError=" + diagnosticError;
+    }
     var items = parseSearchResults(html, target);
-    try { java.log("[18Comic发现] page=" + currentPage + " items=" + items.length + " url=" + target); } catch (ignored) {}
+    try { java.log("[18Comic发现] page=" + currentPage + " items=" + items.length + " url=" + target + diagnostic); } catch (ignored) {}
     return items;
 }
 
