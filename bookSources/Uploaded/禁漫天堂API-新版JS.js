@@ -4,7 +4,7 @@
  */
 var config = {
   "bookSourceUrl": "https://www.cdngwc.cc##禁漫API",
-  "bookSourceName": "🔞禁漫天堂API",
+  "bookSourceName": "禁漫天堂",
   "bookSourceType": 2,
   "bookUrlPattern": "https?://(?:www[.])?(?:cdngwc[.](?:cc|net|club)|cdnhjk[.]net)/album[?]id=[0-9]+",
   "header": "<js>(function(){var t;try{t=String(source.get('jmts')||'');}catch(e){t='';}if(t.length<5){t=String(Math.floor(Date.now()/1000));try{source.put('jmts',t);}catch(e){}}var u='Mozilla/5.0 (Linux; Android 13; abcdef123 Build/TQ1A.230305.002; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/114.0.5735.196 Safari/537.36';var o={};o.token=String(java.md5Encode(t+'185Hcomic3PAPP7R'));o.tokenparam=t+',2.1.7';o['user-agent']=u;o['X-Requested-With']='com.JMComic3.app';return JSON.stringify(o);})()</js>",
