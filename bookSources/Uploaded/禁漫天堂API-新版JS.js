@@ -113,7 +113,6 @@ var config = {
       "url": "https://www.cdngwc.cc/categories/filter?order=&c=another_other&o=mr"
     },
     {
-    {
       "title": "韩漫",
       "url": "https://www.cdngwc.cc/categories/filter?order=&c=hanman&o=mr"
     },
