@@ -503,12 +503,11 @@ function getContent(chapter,book,nextChapterUrl){
 
 
 
-/* 新版单文件书源兼容层：章节契约与图片乱序还原 */
+/* 新版单文件书源兼容层：章节契约与非阻塞正文输出 */
 function getChapters(book) {
-  var aid = "";
   var toc = String((book && (book.tocUrl || book.bookUrl)) || "");
   var match = toc.match(/[?&]id=(\d+)/);
-  if (match) aid = match[1];
+  var aid = match ? match[1] : "";
   if (!aid) throw new Error("作品 ID 缺失，无法读取目录");
   var cached = jmg(source, "jmalb_" + aid);
   var obj = null;
@@ -519,121 +518,26 @@ function getChapters(book) {
   if (!series.length) return [{title: String(obj.name || "全一话"), url: "https://" + jmhost(source) + "/chapter?id=" + aid}];
   var out = [];
   for (var i = 0; i < series.length; i++) {
-    var item = series[i] || {};
-    var id = String(item.id || "");
-    if (!id) continue;
-    out.push({title: String(item.name || ("第" + (i + 1) + "话")), url: "https://" + jmhost(source) + "/chapter?id=" + id});
+    var item = series[i] || {}; var id = String(item.id || "");
+    if (id) out.push({title: String(item.name || ("第" + (i + 1) + "话")), url: "https://" + jmhost(source) + "/chapter?id=" + id});
   }
   return out;
 }
-function jmDecodeImageDataUri(url, pid, filename) {
-  var ext = String(filename || "").split("?")[0].split(".").pop().toLowerCase();
-  if (ext === "gif") return null;
-  var raw = jmg(source, "jmraw");
-  if (String(raw) === "1") return null;
-  var n = jmnum(java, pid, String(filename).split("?")[0].split(".")[0]);
-  if (n <= 0) return null;
-  try {
-    var headers = {};
-    headers["user-agent"] = JMU;
-    headers["X-Requested-With"] = "com.JMComic3.app";
-    var reqUrl = url + "," + String.fromCharCode(123,34,104,101,97,100,101,114,115,34,58) + JSON.stringify(JSON.stringify(headers)) + "}";
-    var path = java.downloadFile(reqUrl);
-    var bytes = java.readFile(path);
-    if (bytes == null || bytes.length < 8) return null;
-    var BF = Packages.android.graphics.BitmapFactory;
-    var bmp = BF.decodeByteArray(bytes, 0, bytes.length);
-    if (bmp == null) return null;
-    var w = bmp.getWidth(), h = bmp.getHeight();
-    if (w < 4 || h < 4) return null;
-    var dst = Packages.android.graphics.Bitmap.createBitmap(w, h, Packages.android.graphics.Bitmap.Config.ARGB_8888);
-    var canvas = Packages.android.graphics.Canvas(dst);
-    var paint = new Packages.android.graphics.Paint();
-    var over = h % n, move = Math.floor(h / n);
-    for (var i = 0; i < n; i++) {
-      var height = move;
-      var sy = h - move * (i + 1) - over;
-      var dy = move * i;
-      if (i === 0) height += over; else dy += over;
-      if (sy < 0) sy = 0;
-      if (sy + height > h) height = h - sy;
-      if (dy < 0) dy = 0;
-      if (dy + height > h) height = h - dy;
-      canvas.drawBitmap(bmp,
-        new Packages.android.graphics.Rect(0, sy, w, sy + height),
-        new Packages.android.graphics.Rect(0, dy, w, dy + height), paint);
-    }
-    var stream = new Packages.java.io.ByteArrayOutputStream();
-    dst.compress(Packages.android.graphics.Bitmap.CompressFormat.PNG, 100, stream);
-    var encoded = Packages.android.util.Base64.encodeToString(stream.toByteArray(), 2);
-    try { bmp.recycle(); dst.recycle(); stream.close(); } catch (ignore) {}
-    return "data:image/png;base64," + String(encoded);
-  } catch (e) {
-    try { java.log("禁漫图片解码回退原图: " + String(e)); } catch (ignore2) {}
-    return null;
-  }
-}
+/* readFile 未暴露为 JavascriptInterface；禁止在正文解析阶段逐张同步下载图片。 */
 function getContent(chapter, book, nextChapterUrl) {
   var chapterUrl = String((chapter && (chapter.url || chapter.cid)) || "");
   var match = chapterUrl.match(/[?&]id=(\d+)/);
   if (!match) return "章节地址无效";
   var pid = match[1];
   var data = jmget(java, source, "/chapter?id=" + pid);
-  if (!data) return "本章获取失败，请下拉重试或切换线路";
+  if (!data) return "本章获取失败，请稍后重试或切换 API 线路";
   var images = data.images || [];
   if (!images.length) return "本章暂无图片或需要登录（章节可能因版权锁定）";
   var host = jmimg(source), ts = jmts(source), html = "";
-  var headers = {};
-  headers["user-agent"] = JMU;
-  headers["X-Requested-With"] = "com.JMComic3.app";
   for (var i = 0; i < images.length; i++) {
     var name = String(images[i]);
     var url = "https://" + host + "/media/photos/" + pid + "/" + name + "?v=" + ts;
-    var decoded = jmDecodeImageDataUri(url, pid, name);
-    var src = decoded || (url + "," + String.fromCharCode(123,34,104,101,97,100,101,114,115,34,58) + JSON.stringify(JSON.stringify(headers)) + "}");
-    html += '<img src="' + src + '" />';
+    html += '<img src="' + url + '" />\n';
   }
   return html;
 }
-
-
-/* 保留原书源登录、收藏线路及图像诊断操作 */
-
-function jmLoginRow(v){var m=(JMHS||'').split(',');for(var i=0;i<m.length;i++){if(String(m[i]).indexOf(v)>=0)return '线路'+(i+1)+': '+m[i];}return (jmg(source,'jmh')||'www.cdngwc.cc');}
-function jmSetHost(h){if(h==null||String(h).length<4){java.longToast('无效线路');return;}jmp(source,'jmh',String(h).trim());java.longToast('API线路已切换: '+h);}
-function jmImgProbe(h){try{var hd={};hd['user-agent']=JMU;hd['X-Requested-With']='com.JMComic3.app';var r=java.connect(String('https://'+h+'/media/albums/441923_3x4.jpg?v=1'),String(JSON.stringify(hd)));var b=String(gv(r,'body'));if(b.length>800)return true;}catch(e){try{var r2=java.connect(String('https://'+h+'/'));}catch(e2){}}return false;}
-function jmPick(k,label,list,i){var h=null;try{h=String(list[i]);}catch(e){}if(h==null||h.length<3){java.longToast(label+'线路无效');return 'no';}
- jmp(source,k,h);
- var t0=Date.now();var ok=false;
- try{if(k==='jmim'){ok=jmImgProbe(h);}else{var r=jmget(java,source,'/setting');ok=(r!=null);}}catch(e){}
- var ms=Date.now()-t0;
- if(ok){java.longToast('✅ 已选'+label+'线路'+(i+1)+': '+h+' 延迟'+ms+'ms');}
- else{java.longToast('⚠️ 已选'+label+'线路'+(i+1)+': '+h+' 测速失败 '+ms+'ms');}
- return 'ok';
-}
-function jmSetApi(i){return jmPick('jmh','API',String(JMHS+',www.cdnutc.me').split(','),i);}
-function jmSetImg(i){return jmPick('jmim','图床',String(JMIMS).split(','),i);}
-function jmAutoHost(){var hs=String(JMHS+',www.cdnutc.me').split(',');var best=null;var bestMs=99999;for(var i=0;i<hs.length;i++){var h=hs[i];jmp(source,'jmh',h);var t0=Date.now();var ok=false;try{var r=jmget(java,source,'/setting');ok=(r!=null);}catch(e){}var ms=Date.now()-t0;if(ok&&ms<bestMs){bestMs=ms;best=h;}}if(best==null){java.longToast('所有API线路不可达');}else{jmp(source,'jmh',best);java.longToast('✅ 已选最快API: '+best+' '+bestMs+'ms');}return 'ok';}
-function jmLoginState(){var r=jmget(java,source,'/favorite?page=1&folder_id=0&o=mr');if(r==null){java.longToast('未登录或请求失败');return 'no';}var n=0;if(r.list!=null)n=r.list.length;if(r.folder_list!=null||r.count!=null){java.longToast('登录态有效，收藏夹 '+String(r.total||n)+' 本');return 'ok';}java.longToast('响应异常，可能未登录');return 'no';}
-function jmDoLogin(){var info=null;try{info=source.getLoginInfoMap();}catch(e){info=null;}var uid='';var pwd='';try{if(info!=null){var a1=info.get('账号');if(a1!=null)uid=String(a1);var p1=info.get('密码');if(p1!=null)pwd=String(p1);if(uid.length<1){var u2=info.get('account');if(u2!=null)uid=String(u2);}if(pwd.length<1){var p2=info.get('password');if(p2!=null)pwd=String(p2);}}}catch(e){}
- if(uid.length<1||pwd.length<1){java.longToast('请先填写账号密码');return 'no';}
- var ts=jmts(source);var hd=jmhead(java,source,ts,JMS);
- var body='username='+java.encodeURI(uid)+'&password='+java.encodeURI(pwd);
- try{
-  var resp=jmpost(java,'https://'+jmhost(source)+'/login',body,hd);
-  if(resp==null){java.longToast('登录请求失败(版本不兼容)');return 'no';}
-  var b=String(gv(resp,'body'));
-  var o=JSON.parse(b);
-  var s=String(o&&o.data?o.data:'');
-  if(s.length>1&&s.charAt(0)!=='{'&&s.charAt(0)!=='['){s=jmdec(java,s,ts);}
-  var d=JSON.parse(s);
-  if(d==null||d.uid==null){java.longToast('登录失败: '+String(d&&d.msg?d.msg:'响应异常'));return 'no';}
-  jmp(source,'jmu',String(d.username||uid));
-  java.longToast('登录成功: '+String(d.username||uid)+' (金币'+String(d.coin||'?')+')');
-  return 'ok';
- }catch(e){java.longToast('登录失败(网络或账号错误): '+String(e).substring(0,80));return 'no';}
-}
-function jmRawToggle(){var r=jmg(source,'jmraw');if(String(r)==='1'){jmp(source,'jmraw','0');java.longToast('🖼 图解码: 已开启乱序还原');}else{jmp(source,'jmraw','1');java.longToast('🖼 图解码: 已降级为原图直显(排查模式)');}return 'ok';}
-function jmLogout(){try{var ck=cookie.removeCookie('https://'+jmhost(source));}catch(e){}try{jmp(source,'jmu','');}catch(e2){}java.longToast('已清除本线路登录Cookie');return 'ok';}
-function login(){var info=null;try{info=source.getLoginInfoMap();}catch(e){info=null;}var ok=false;try{if(info!=null){var a1=info.get('账号');if(a1!=null&&String(a1).length>0)ok=true;var a2=info.get('account');if(a2!=null&&String(a2).length>0)ok=true;}}catch(e2){}if(!ok){java.longToast('填写账号密码后点右侧“登录”按钮');}return 'ok';}
-
