@@ -21,6 +21,13 @@
 | `麻豆短剧_纯JS.js` | `麻豆短剧_Sigma_内联清单.json` |
 | `黄果短剧_纯JS.js` | `黄果短剧.json` |
 
+## 新增纯 JS 源
+
+| 文件 | 说明 |
+|---|---|
+
+| `18Comic_纯JS.js` | 18Comic（禁漫天堂）纯 JavaScript 漫画源；作者 Profile 作品入口与分类标签链接按网站实际 HTML 映射。 |
+
 ## 原有 JS 源（未重复转换）
 
 - `ASMRHoney_纯JS.js`（从 Uploaded 目录整理至此，脚本内容未改）
