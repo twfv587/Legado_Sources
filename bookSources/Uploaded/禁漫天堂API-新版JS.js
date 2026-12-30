@@ -332,7 +332,7 @@ function getExploreCategories(){
  add('韩漫','hanman');
  header('美漫');
  add('美漫','meiman');
- add('3D·独立分类','3D');
+ add('3D','3D');
  add('Cosplay·独立分类','another_cosplay');
  try{
   var official=jmget(java,source,'/categories');var oc=official&&official.categories;
