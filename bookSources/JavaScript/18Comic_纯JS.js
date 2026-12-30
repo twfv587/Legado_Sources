@@ -129,7 +129,8 @@ function parseSearchResults(html, pageUrl) {
     var useAlbumLayout = albumOverlays.size() > 0;
 
     // 排行榜/首页推荐使用 thumb-overlay-albums；搜索结果使用 .well + .thumb-overlay。
-    // 部分排行榜页面只有一个包裹整页的 .well，因此必须优先识别真实作品卡片。
+    // 新版排行榜卡片的真实作品信息位于 overlay 的上层 list-col/p-b-15 容器，
+    // 不同页面的包裹层级可能不同，因此向上寻找同时包含标题和作品链接的卡片容器。
     if (useAlbumLayout) {
         cards = albumOverlays;
     } else if (cards.size() === 0) {
@@ -144,7 +145,17 @@ function parseSearchResults(html, pageUrl) {
         var overlay;
         if (useAlbumLayout) {
             overlay = card;
-            card = card.parent();
+            var ancestor = overlay.parent();
+            var selectedCard = null;
+            for (var depth = 0; ancestor && depth < 5; depth++) {
+                if (ancestor.selectFirst(".video-title") &&
+                    ancestor.selectFirst("a[href*='/album/']")) {
+                    selectedCard = ancestor;
+                    break;
+                }
+                ancestor = ancestor.parent();
+            }
+            card = selectedCard || overlay.parent();
         } else {
             overlay = card.selectFirst(".thumb-overlay");
             if (!overlay && String(card.className()).indexOf("thumb-overlay") >= 0) overlay = card;
@@ -293,6 +304,7 @@ function explore(url, page) {
             " title=" + textOf(diagnosticDoc.selectFirst("title")).substring(0, 100) +
             " well=" + diagnosticDoc.select(".well").size() +
             " thumbOverlay=" + diagnosticDoc.select(".thumb-overlay").size() +
+            " thumbOverlayAlbums=" + diagnosticDoc.select(".thumb-overlay-albums").size() +
             " albumLinks=" + diagnosticDoc.select("a[href*='/album/']").size();
         if (html.length < 1200) diagnostic += " htmlHead=" + html.substring(0, 500).replace(/\\s+/g, " ");
     } catch (diagnosticError) {
