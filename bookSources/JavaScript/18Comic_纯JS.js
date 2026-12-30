@@ -225,15 +225,33 @@ function search(key, page) {
  * 分类 slug 使用站点分类标识，不把作者或普通标签伪装成分类。
  */
 function getExploreCategories() {
-    return [
-        { title: "全部漫画", url: ROOT_URL + "/search/photos/all?main_tag=0" },
-        { title: "其他漫画", url: ROOT_URL + "/search/photos/another?main_tag=0" },
-        { title: "同人", url: ROOT_URL + "/search/photos/doujin?main_tag=0" },
-        { title: "韩漫", url: ROOT_URL + "/search/photos/hanman?main_tag=0" },
-        { title: "美漫", url: ROOT_URL + "/search/photos/meiman?main_tag=0" },
-        { title: "短篇", url: ROOT_URL + "/search/photos/short?main_tag=0" },
-        { title: "单本", url: ROOT_URL + "/search/photos/single?main_tag=0" }
+    var categories = [];
+    function add(group, title, path) {
+        categories.push({ title: group + " · " + title, url: absoluteUrl(path, ROOT_URL + "/") });
+    }
+    // 排行榜
+    add("排行榜", "总排行", "/albums?o=mv");
+    add("排行榜", "月份排行", "/albums/single?o=mv&t=m");
+    add("排行榜", "周排行", "/albums/single?o=mv&t=w");
+    add("排行榜", "天排行", "/albums/single?o=mv&t=t");
+    // 类别
+    add("类别", "最新A漫", "/albums?o=mr");
+    add("类别", "角色扮演", "/albums/another/sub/cosplay");
+    add("类别", "3D", "/search/photos?search_query=3D");
+    add("类别", "禁漫书库", "/blog_library/");
+    var groups = [
+        ["主題A漫", ["無修正","劇情向","青年漫","校服","純愛","人妻","教師","百合","Yaoi","性轉","NTR","女裝","癡女","全彩","女性向","完結","禁漫漢化組"]],
+        ["角色 / 扮演", ["御姐","熟女","巨乳","貧乳","女性支配","教師","女僕","護士","泳裝","眼鏡","連褲襪","其他制服","兔女郎"]],
+        ["特殊PLAY", ["群交","足交","束縛","肛交","阿黑顏","藥物","扶他","調教","野外露出","催眠","自慰","觸手","獸交","亞人","怪物女孩","皮物","ryona","騎大車"]],
+        ["其他", ["CG","重口","獵奇","非H","血腥暴力","站長推薦"]]
     ];
+    for (var g = 0; g < groups.length; g++) {
+        var group = groups[g][0], names = groups[g][1];
+        for (var i = 0; i < names.length; i++) {
+            add(group, names[i], "/search/photos?search_query=" + encodeURIComponent(names[i]));
+        }
+    }
+    return categories;
 }
 
 /**
@@ -243,8 +261,8 @@ function getExploreCategories() {
 function explore(url, page) {
     var target = absoluteUrl(url || (ROOT_URL + "/search/photos/all?main_tag=0"));
     var currentPage = Math.max(1, Number(page || 1));
-    if (/[?&]page=\\d+/i.test(target)) {
-        target = target.replace(/([?&]page=)\\d+/i, "$1" + currentPage);
+    if (/[?&]page=\d+/i.test(target)) {
+        target = target.replace(/([?&]page=)\d+/i, "$1" + currentPage);
     } else {
         target += (target.indexOf("?") >= 0 ? "&" : "?") + "page=" + currentPage;
     }
