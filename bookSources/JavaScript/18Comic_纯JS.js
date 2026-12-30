@@ -252,19 +252,34 @@ function search(key, page) {
  */
 function getExploreCategories() {
     var categories = [];
-    function add(group, title, path) {
-        categories.push({ title: group + " · " + title, url: absoluteUrl(path, ROOT_URL + "/") });
+    function addGroup(title) {
+        categories.push({
+            title: title,
+            type: "text",
+            style: { layout_flexBasisPercent: 1, layout_flexGrow: 1 }
+        });
     }
-    // 排行榜
-    add("排行榜", "总排行", "/albums?o=mv");
-    add("排行榜", "月份排行", "/albums/single?o=mv&t=m");
-    add("排行榜", "周排行", "/albums/single?o=mv&t=w");
-    add("排行榜", "天排行", "/albums/single?o=mv&t=t");
-    // 类别
-    add("类别", "最新A漫", "/albums?o=mr");
-    add("类别", "角色扮演", "/albums/another/sub/cosplay");
-    add("类别", "3D", "/search/photos?search_query=3D");
-    add("类别", "禁漫书库", "/blog_library/");
+    function add(title, path) {
+        categories.push({
+            title: title,
+            url: absoluteUrl(path, ROOT_URL + "/"),
+            type: "url"
+        });
+    }
+
+    // 排行榜：与 MissAV 一样，先输出分组标题，再输出组内入口。
+    addGroup("排行榜");
+    add("总排行", "/albums?o=mv");
+    add("月份排行", "/albums/single?o=mv&t=m");
+    add("周排行", "/albums/single?o=mv&t=w");
+    add("天排行", "/albums/single?o=mv&t=t");
+
+    addGroup("类别");
+    add("最新A漫", "/albums?o=mr");
+    add("角色扮演", "/albums/another/sub/cosplay");
+    add("3D", "/search/photos?search_query=3D");
+    add("禁漫书库", "/blog_library/");
+
     var groups = [
         ["主題A漫", ["無修正","劇情向","青年漫","校服","純愛","人妻","教師","百合","Yaoi","性轉","NTR","女裝","癡女","全彩","女性向","完結","禁漫漢化組"]],
         ["角色 / 扮演", ["御姐","熟女","巨乳","貧乳","女性支配","教師","女僕","護士","泳裝","眼鏡","連褲襪","其他制服","兔女郎"]],
@@ -272,9 +287,10 @@ function getExploreCategories() {
         ["其他", ["CG","重口","獵奇","非H","血腥暴力","站長推薦"]]
     ];
     for (var g = 0; g < groups.length; g++) {
-        var group = groups[g][0], names = groups[g][1];
+        addGroup(groups[g][0]);
+        var names = groups[g][1];
         for (var i = 0; i < names.length; i++) {
-            add(group, names[i], "/search/photos?search_query=" + encodeURIComponent(names[i]));
+            add(names[i], "/search/photos?search_query=" + encodeURIComponent(names[i]));
         }
     }
     return categories;
