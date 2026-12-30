@@ -124,17 +124,32 @@ function getImageUrl(image, pageUrl) {
 
 function parseSearchResults(html, pageUrl) {
     var doc = parseDoc(html, pageUrl);
+    var albumOverlays = doc.select(".thumb-overlay-albums");
     var cards = doc.select(".well");
-    if (cards.size() === 0) cards = doc.select(".thumb-overlay");
+    var useAlbumLayout = albumOverlays.size() > 0;
+
+    // 排行榜/首页推荐使用 thumb-overlay-albums；搜索结果使用 .well + .thumb-overlay。
+    // 部分排行榜页面只有一个包裹整页的 .well，因此必须优先识别真实作品卡片。
+    if (useAlbumLayout) {
+        cards = albumOverlays;
+    } else if (cards.size() === 0) {
+        cards = doc.select(".thumb-overlay");
+    }
 
     var results = [];
     var seen = {};
 
     for (var i = 0; i < cards.size(); i++) {
         var card = cards.get(i);
-        var overlay = card.selectFirst(".thumb-overlay");
-        if (!overlay && String(card.className()).indexOf("thumb-overlay") >= 0) overlay = card;
-        if (!overlay) continue;
+        var overlay;
+        if (useAlbumLayout) {
+            overlay = card;
+            card = card.parent();
+        } else {
+            overlay = card.selectFirst(".thumb-overlay");
+            if (!overlay && String(card.className()).indexOf("thumb-overlay") >= 0) overlay = card;
+        }
+        if (!overlay || !card) continue;
 
         var link = overlay.selectFirst("a[href*='/album/']");
         if (!link) continue;
@@ -152,7 +167,7 @@ function parseSearchResults(html, pageUrl) {
         var authorNames = [];
         var authorUrls = [];
         var authorSeen = {};
-        var authorLinks = card.select(".title-truncate:not(.tags) a[href]");
+        var authorLinks = card.select(".title-truncate:not(.tags) a[href], .title-truncate-index a[href*='main_tag=2']");
         for (var a = 0; a < authorLinks.size(); a++) {
             var authorLink = authorLinks.get(a);
             var authorName = textOf(authorLink);
