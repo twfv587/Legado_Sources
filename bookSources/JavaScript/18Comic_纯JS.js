@@ -342,10 +342,10 @@ function getBookInfo(book) {
     var doc = parseDoc(html, url);
 
     var title = firstText(doc, ["h1", ".video-title", "meta[property='og:title']"]);
-    var cover = "";
-    // 详情页真实作品封面：优先使用站点明确标记的 itemprop=image，
-    // 避免 og:image 在部分页面返回站点 Logo。
-    cover = getImageUrl(doc.selectFirst(".show_zoom img[itemprop='image']"), url);
+    // 列表阶段已经解析出的封面优先级最高，详情页直接复用同一张图，
+    // 避免详情页重新解析时误取 Logo、占位图或与列表不一致的图片。
+    var cover = String(book.coverUrl || "").trim();
+    if (!cover) cover = getImageUrl(doc.selectFirst(".show_zoom img[itemprop='image']"), url);
     if (!cover) cover = getImageUrl(doc.selectFirst(".thumb-overlay img, .album-cover img"), url);
     if (!cover) {
         var ogImage = doc.selectFirst("meta[property='og:image']");
