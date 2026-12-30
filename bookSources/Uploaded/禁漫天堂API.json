@@ -35,38 +35,7 @@
   },
   "ruleExplore": {
     "author": "$.author",
-    "bookList": "@js:\n(function(){var out=[];\n try{\n  var bu=String(baseUrl||'');\n  var path=bu;var pi=bu.indexOf('/categories');var fi=bu.indexOf('/favorite');\n  if(pi>=0){path=bu.substring(pi);}else if(fi>=0){path=bu.substring(fi);}\n  var dbgCat=bu.indexOf('__jm_debug_categories=1')>=0;if(dbgCat)path='/categories';\n  var obj=jmget(java,source,path);\n  if(obj==null){out.push(String(JSON.stringify({name:'本页请求失败(可切换线路)',author:'',aid:'0',url:'https://'+jmhost(source)+'/album?id=0',cover:'',ep:''})));return out;}\n  if(dbgCat){
-   function isArr(v){return Object.prototype.toString.call(v)==='[object Array]';}
-   function typ(v){if(v===null)return 'null';if(isArr(v))return 'array['+v.length+']';return typeof v;}
-   function row(n,a){out.push(String(JSON.stringify({name:n,author:String(a||'').substring(0,220),aid:'0',url:'https://'+jmhost(source)+'/album?id=0',cover:'',ep:''})));}
-   var cats=isArr(obj.categories)?obj.categories:[];
-   row('=== 官方分类目录：'+cats.length+' 项 ===','字段来源：data.categories');
-   for(var ci=0;ci<cats.length;ci++){
-    var c=obj.categories[ci]||{};
-    row('分类 '+(ci+1)+'：'+String(c.name||'未命名'),'id='+String(c.id)+'；slug='+String(c.slug)+'；total_albums='+String(c.total_albums));
-   }
-   var blocks=isArr(obj.blocks)?obj.blocks:[];
-   row('=== 官方内容区块：'+blocks.length+' 个 ===','字段来源：data.blocks');
-   for(var bi=0;bi<blocks.length;bi++){
-    var b=obj.blocks[bi]||{};
-    var arr=isArr(b.content)?b.content:[];
-    row('区块 '+(bi+1)+'：'+String(b.title||'未命名'),'content='+typ(b.content)+'；条目数='+arr.length+'；区块字段='+Object.keys(b).join(','));
-    for(var ii=0;ii<arr.length&&ii<20;ii++){
-     var it=arr[ii];
-     if(it!==null&&typeof it==='object'){
-      var val=it.content;
-      var detail='字段='+Object.keys(it).join(',')+'；content类型='+typ(val);
-      if(typeof val==='string')detail+='；content='+val.substring(0,100);
-      else if(isArr(val))detail+='；content首项类型='+(val.length?typ(val[0]):'空');
-      row('区块'+(bi+1)+' 条目'+(ii+1)+'：'+String(it.title||it.name||'无标题'),detail);
-     }else{
-      row('区块'+(bi+1)+' 条目'+(ii+1),typ(it)+'：'+String(it).substring(0,120));
-     }
-    }
-   }
-   return out;
-  }
-  out=jmcat(java,source,obj);\n  if(out==null)out=[];\n }catch(e){out.push(String(JSON.stringify({name:'发现解析异常: '+String(e).substring(0,120),author:'',aid:'0',url:'https://'+jmhost(source)+'/album?id=0',cover:'',ep:''})));}\n return out;\n})()\n",
+    "bookList": "@js:\n(function(){var out=[];\n try{\n  var bu=String(baseUrl||'');\n  var path=bu;var pi=bu.indexOf('/categories');var fi=bu.indexOf('/favorite');\n  if(pi>=0){path=bu.substring(pi);}else if(fi>=0){path=bu.substring(fi);}\n  var dbgCat=bu.indexOf('__jm_debug_categories=1')>=0;if(dbgCat)path='/categories';\n  var obj=jmget(java,source,path);\n  if(obj==null){out.push(String(JSON.stringify({name:'本页请求失败(可切换线路)',author:'',aid:'0',url:'https://'+jmhost(source)+'/album?id=0',cover:'',ep:''})));return out;}\n  if(dbgCat){\n   function isArr(v){return Object.prototype.toString.call(v)==='[object Array]';}\n   function typ(v){if(v===null)return 'null';if(isArr(v))return 'array['+v.length+']';return typeof v;}\n   function row(n,a){out.push(String(JSON.stringify({name:n,author:String(a||'').substring(0,220),aid:'0',url:'https://'+jmhost(source)+'/album?id=0',cover:'',ep:''})));}\n   var cats=isArr(obj.categories)?obj.categories:[];\n   row('=== 官方分类目录：'+cats.length+' 项 ===','字段来源：data.categories');\n   for(var ci=0;ci<cats.length;ci++){\n    var c=obj.categories[ci]||{};\n    row('分类 '+(ci+1)+'：'+String(c.name||'未命名'),'id='+String(c.id)+'；slug='+String(c.slug)+'；total_albums='+String(c.total_albums));\n   }\n   var blocks=isArr(obj.blocks)?obj.blocks:[];\n   row('=== 官方内容区块：'+blocks.length+' 个 ===','字段来源：data.blocks');\n   for(var bi=0;bi<blocks.length;bi++){\n    var b=obj.blocks[bi]||{};\n    var arr=isArr(b.content)?b.content:[];\n    row('区块 '+(bi+1)+'：'+String(b.title||'未命名'),'content='+typ(b.content)+'；条目数='+arr.length+'；区块字段='+Object.keys(b).join(','));\n    for(var ii=0;ii<arr.length&&ii<20;ii++){\n     var it=arr[ii];\n     if(it!==null&&typeof it==='object'){\n      var val=it.content;\n      var detail='字段='+Object.keys(it).join(',')+'；content类型='+typ(val);\n      if(typeof val==='string')detail+='；content='+val.substring(0,100);\n      else if(isArr(val))detail+='；content首项类型='+(val.length?typ(val[0]):'空');\n      row('区块'+(bi+1)+' 条目'+(ii+1)+'：'+String(it.title||it.name||'无标题'),detail);\n     }else{\n      row('区块'+(bi+1)+' 条目'+(ii+1),typ(it)+'：'+String(it).substring(0,120));\n     }\n    }\n   }\n   return out;\n  }\n  out=jmcat(java,source,obj);\n  if(out==null)out=[];\n }catch(e){out.push(String(JSON.stringify({name:'发现解析异常: '+String(e).substring(0,120),author:'',aid:'0',url:'https://'+jmhost(source)+'/album?id=0',cover:'',ep:''})));}\n return out;\n})()\n",
     "bookUrl": "$.url",
     "coverUrl": "$.cover",
     "intro": "$.ep",
