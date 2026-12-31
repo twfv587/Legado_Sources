@@ -4,7 +4,7 @@ var ROOT_URL = "https://www.missav09.com";
  *
  * 本文件以 Legado_Max 的 js_source_template.js 为基础。
  * 传统入口：search / explore / getBookInfo / getChapters / getContent
- * 人物入口：getProfileCapabilities / getProfileList / getProfile / getProfileWorks
+ * 人物入口：getProfileCapabilities / getProfileList / getProfile / getProfileWorks / searchProfiles
  *
  * 注意：
  * 1. 人物接口按 legado.profile v1 实现，用于验证 App 的可选人物能力接入。
@@ -1068,7 +1068,8 @@ function getProfileCapabilities() {
             profileDetail: true,
             profileWorks: true,
             profileWorkSorts: true,
-            profileWorkFilters: true
+            profileWorkFilters: true,
+            profileSearch: true
         },
         directories: [
             {
@@ -1259,6 +1260,45 @@ function getProfileList(url, page, filters, cursor) {
         nextPageUrl: next || null,
         hasNext: !!next
     };
+}
+
+/**
+ * 人物搜索（legado.profile v1 可选能力 profileSearch）。
+ * 网站搜索页 /cn/search/<关键词> 顶部有人物区块，复用人物目录的
+ * parseProfileList / parseMakerList 解析同一页 HTML。
+ * 只保留姓名包含关键词的人物，避免把作品卡片里顺带出现的演员链接误报为搜索结果
+ * （例如搜“神木”只返回姓名含“神木”的人物）。
+ * 人物区块只在搜索第一页出现，page > 1 直接返回空，避免重复。
+ * @param key 搜索关键词
+ * @param page 页码，从 1 开始
+ * @return {items:[Profile], page:number, nextPageUrl:null, hasNext:false}
+ */
+function searchProfiles(key, page) {
+    var currentPage = Number(page || 1);
+    var keyword = String(key || "").trim();
+    if (!keyword || currentPage > 1) {
+        return { items: [], page: currentPage, nextPageUrl: null, hasNext: false };
+    }
+    var url = baseUrl() + "/cn/search/" + encodeURIComponent(keyword);
+    var html = requestHtml(url);
+    var candidates = parseProfileList(html, url, 1).concat(parseMakerList(html, url));
+    var items = [];
+    var seen = {};
+    for (var i = 0; i < candidates.length; i++) {
+        var profile = candidates[i];
+        var name = String(profile.name || "");
+        if (name.toLowerCase().indexOf(keyword.toLowerCase()) < 0) continue;
+        var identity = String(profile.profileType || "actor") + "|" +
+            String(profile.sourceProfileId || profile.profileUrl || name).toLowerCase();
+        if (seen[identity]) continue;
+        seen[identity] = true;
+        if (!profile.profileType) profile.profileType = "actor";
+        items.push(profile);
+    }
+    try {
+        java.log("[MissAV人物搜索] key=" + keyword + " 人物=" + items.length + " url=" + url);
+    } catch (ignored) {}
+    return { items: items, page: currentPage, nextPageUrl: null, hasNext: false };
 }
 
 /**
