@@ -2784,8 +2784,13 @@ function extractVideoResource(html, pageUrlValue, depth) {
 
     var isMRDS = /\/play\/mrds\/\d+\.m3u8(?:[?#]|$)/i.test(videoUrl);
     var isAVJOY = /\/play\/avjoy\/\d+(?:\?|$)/i.test(videoUrl);
+    var kanavMatch = videoUrl.match(/\/play\/kanav\/(\d+)\.m3u8(?:[?#]|$)/i);
+    var isKANAV = !!kanavMatch;
+    var kanavId = isKANAV ? kanavMatch[1] : "";
     var referer = root + "/player";
-    if (isMRDS && playerPageUrl) referer = playerPageUrl;
+    // KANAV 与 MRDS 的网页播放器都依赖完整 player 页面作为请求来源；
+    // 不能只传 /player 根路径，否则丢失当前 video 参数对应的页面上下文。
+    if ((isMRDS || isKANAV) && playerPageUrl) referer = playerPageUrl;
 
     var playHeaders = {
         "Referer": referer,
@@ -2796,7 +2801,10 @@ function extractVideoResource(html, pageUrlValue, depth) {
 
     try {
         java.log("[CableAV播放] 原始地址： " + originalUrl);
-        java.log("[CableAV播放] 视频类型： " + (isMRDS ? "MRDS" : (isAVJOY ? "AVJOY" : "普通视频")));
+        java.log("[CableAV播放] 视频类型： " +
+            (isKANAV ? "KANAV" : (isMRDS ? "MRDS" : (isAVJOY ? "AVJOY" : "普通视频"))));
+        if (isKANAV) java.log("[CableAV播放] KANAV ID： " + kanavId);
+        java.log("[CableAV播放] 播放器页面： " + (playerPageUrl || "未提取"));
         java.log("[CableAV播放] Referer： " + referer);
     } catch (ignored) {}
 
