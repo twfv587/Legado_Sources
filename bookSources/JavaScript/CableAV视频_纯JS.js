@@ -2833,7 +2833,7 @@ function getHlsAdapter(url, book, chapter) {
         protocol: "legado.hls-adapter",
         version: 1,
         adapterId: "cableav-kanav-segment-proxy",
-        matchUrlRegex: "^https?://[^/]+/kanav/[^/]+/",
+        matchUrlRegex: "^https?://[^?#]*/kanav/[^/]+/",
         proxyUrlTemplate: ROOT_URL + "/play/kanav/{videoId}/seg.ts?u={urlBase64Url}",
         videoId: match[1],
         maxRetries: 1
