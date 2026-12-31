@@ -2824,9 +2824,9 @@ function getHlsAdapter(url, book, chapter) {
 
     // App 传入的播放地址可能附带书源请求头扩展：URL,{"headers":{...}}
     // 先剥离扩展部分，再识别 KANAV 播放列表 ID。
-    mediaUrl = mediaUrl.replace(/,\\s*\\{\\s*"headers"\\s*:[\\s\\S]*$/, "").trim();
+    mediaUrl = mediaUrl.replace(/,\s*\{\s*"headers"\s*:[\s\S]*$/, "").trim();
 
-    var match = mediaUrl.match(/\\/play\\/kanav\\/(\\d+)\\.m3u8(?:[?#]|$)/i);
+    var match = mediaUrl.match(/\/play\/kanav\/(\d+)\.m3u8(?:[?#]|$)/i);
     if (!match) return null;
 
     return {
