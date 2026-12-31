@@ -2662,11 +2662,12 @@ function getProfileWorks(profile, page, cursor, profileUrl, sortKey, filters) {
 
 function decodeHtml(value) {
     return String(value || "")
-        .replace(/&amp;/g, "&")
-        .replace(/&quot;/g, "\"")
-        .replace(/&#39;/g, "'")
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">");
+        .replace(/&amp;/gi, "&")
+        .replace(/&quot;/gi, "\"")
+        .replace(/&#0*39;|&apos;/gi, "'")
+        .replace(/&#x2f;|&#0*47;|&sol;/gi, "/")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">");
 }
 
 function rootOf(url) {
@@ -2674,45 +2675,107 @@ function rootOf(url) {
     return match ? match[1] : ROOT_URL;
 }
 
-function extractVideoResource(html, pageUrlValue) {
+function normalizeEscapedUrl(value) {
+    return decodeHtml(value)
+        .replace(/\\u0026/gi, "&")
+        .replace(/\\u003d/gi, "=")
+        .replace(/\\\//g, "/")
+        .trim();
+}
+
+function resolvePlayUrl(value, baseUrl) {
+    var url = normalizeEscapedUrl(value);
+    if (!url || /^(?:blob|data|javascript):/i.test(url)) return "";
+    // video 参数可能被二次编码（%252Fplay%252F...），逐层解到路径形态。
+    for (var i = 0; i < 3 && /^%[0-9a-f]{2}/i.test(url); i++) {
+        try {
+            var decoded = decodeURIComponent(url);
+            if (decoded === url) break;
+            url = normalizeEscapedUrl(decoded);
+        } catch (ignored) {
+            break;
+        }
+    }
+    if (/^https?:\/\//i.test(url)) return url;
+    var root = rootOf(baseUrl);
+    if (url.indexOf("//") === 0) return "https:" + url;
+    if (url.charAt(0) === "/") return root + url;
+    var base = String(baseUrl || "");
+    var dir = base.replace(/[?#].*$/, "").replace(/\/[^\/]*$/, "/");
+    if (/^https?:\/\//i.test(dir)) return dir + url;
+    return root + "/" + url;
+}
+
+function extractVideoResource(html, pageUrlValue, depth) {
     var sourceHtml = String(html || "");
     var root = rootOf(pageUrlValue);
     var playerPageUrl = "";
     var videoUrl = "";
+    var level = Number(depth) || 0;
 
-    var iframeMatch = sourceHtml.match(/<iframe\b[^>]*\bid=["']v2-player["'][^>]*>/i);
-    if (iframeMatch) {
-        var srcMatch = iframeMatch[0].match(/\bsrc=["']([^"']+)["']/i);
-        if (srcMatch) {
-            playerPageUrl = decodeHtml(srcMatch[1]).replace(/\\\//g, "/");
-            if (playerPageUrl.indexOf("//") === 0) {
-                playerPageUrl = "https:" + playerPageUrl;
-            } else if (playerPageUrl.charAt(0) === "/") {
-                playerPageUrl = root + playerPageUrl;
-            }
+    // 播放器结构：<iframe id="v2-player" src="/player?video=%2Fplay%2Fmrds%2F123.m3u8&poster=...">
+    // 不只认固定 id：遍历全部 iframe，优先 v2-player，其次 src 含 /player 或 video= 的；
+    // src / data-src 都认（懒加载时真地址可能在 data-src），属性顺序不限。
+    var iframeTags = sourceHtml.match(/<iframe\b[^>]*>/gi) || [];
+    var iframeCandidates = [];
+    for (var i = 0; i < iframeTags.length; i++) {
+        var tag = iframeTags[i];
+        var srcMatch = tag.match(/\b(?:data-src|src)\s*=\s*["']([^"']+)["']/i) ||
+            tag.match(/\b(?:data-src|src)\s*=\s*([^\s>]+)/i);
+        if (!srcMatch) continue;
+        var candidate = resolvePlayUrl(srcMatch[1], pageUrlValue);
+        if (!candidate) continue;
+        var score = 0;
+        if (/\bid\s*=\s*["']v2-player["']/i.test(tag)) score += 4;
+        if (/\/player(?:[?#]|$)/i.test(candidate)) score += 2;
+        if (/[?&]video=/i.test(candidate)) score += 2;
+        iframeCandidates.push({ url: candidate, score: score });
+    }
+    iframeCandidates.sort(function(a, b) { return b.score - a.score; });
+    if (iframeCandidates.length && iframeCandidates[0].score > 0) {
+        playerPageUrl = iframeCandidates[0].url;
+        var videoMatch = playerPageUrl.match(/[?&]video=([^&#]+)/i);
+        if (videoMatch) videoUrl = resolvePlayUrl(videoMatch[1], playerPageUrl);
+    }
 
-            var videoMatch = playerPageUrl.match(/[?&]video=([^&]+)/i);
-            if (videoMatch) {
-                try {
-                    videoUrl = decodeURIComponent(videoMatch[1]);
-                } catch (ignored) {
-                    videoUrl = videoMatch[1];
-                }
-                videoUrl = decodeHtml(videoUrl).replace(/\\\//g, "/");
-                if (videoUrl.indexOf("//") === 0) videoUrl = "https:" + videoUrl;
-                else if (videoUrl.charAt(0) === "/") videoUrl = root + videoUrl;
-            }
+    // iframe 没取到时，全页扫 /player?video= 链接（脚本变量、JSON 内嵌等形态）。
+    if (!videoUrl) {
+        var normalizedHtml = normalizeEscapedUrl(sourceHtml);
+        var playerLink = normalizedHtml.match(/\/player\?[^"'\\\s<>]*[?&]video=([^&"'\\\s<>]+)/i) ||
+            normalizedHtml.match(/[?&]video=(%2f[^&"'\\\s<>]+)/i);
+        if (playerLink) {
+            if (!playerPageUrl) playerPageUrl = root + "/player";
+            videoUrl = resolvePlayUrl(playerLink[1], playerPageUrl);
         }
     }
 
-    // 页面直接暴露 MP4 时作为备用来源。
+    // 页面直接暴露 m3u8 / MP4 时作为备用来源（绝对、协议相对、根相对、转义形态都认）。
     if (!videoUrl) {
-        var directMatch = sourceHtml.match(/https?:\/\/[^"'\\\s<>]+\.mp4(?:\?[^"'\\\s<>]*)?/i);
-        if (directMatch) videoUrl = decodeHtml(directMatch[0]);
+        var normalized = normalizeEscapedUrl(sourceHtml);
+        var mediaMatch = normalized.match(/(?:https?:)?\/\/[^"'\\\s<>]+?\.(?:m3u8|mp4)(?:\?[^"'\\\s<>]*)?/i) ||
+            normalized.match(/\/[A-Za-z0-9_\-\.\/]+?\.(?:m3u8|mp4)(?:\?[^"'\\\s<>]*)?/i);
+        if (mediaMatch) videoUrl = resolvePlayUrl(mediaMatch[0], pageUrlValue);
+    }
+
+    // video 参数缺失/不是直链时，请求播放器页本身再解析一层（只递归一层防循环）。
+    if ((!videoUrl || !/\.(?:m3u8|mp4)(?:[?#]|$)/i.test(videoUrl)) &&
+        playerPageUrl && level < 1) {
+        try {
+            var playerHtml = requestHtml(playerPageUrl);
+            if (playerHtml && playerHtml !== sourceHtml) {
+                var nested = extractVideoResource(playerHtml, playerPageUrl, level + 1);
+                if (nested) return nested;
+            }
+        } catch (ignored) {}
     }
 
     if (!videoUrl) {
-        try { java.log("[CableAV播放] 未找到视频地址，page=" + pageUrlValue); } catch (ignored) {}
+        try {
+            java.log("[CableAV播放] 未找到视频地址，page=" + pageUrlValue +
+                " htmlLength=" + sourceHtml.length +
+                " hasIframe=" + (iframeTags.length > 0) +
+                " hasPlayer=" + /v2-player|\/player\?/i.test(sourceHtml));
+        } catch (ignored) {}
         return "";
     }
 
@@ -2732,9 +2795,9 @@ function extractVideoResource(html, pageUrlValue) {
     };
 
     try {
-        java.log("[CableAV播放] 原始地址：" + originalUrl);
-        java.log("[CableAV播放] 视频类型：" + (isMRDS ? "MRDS" : (isAVJOY ? "AVJOY" : "普通视频")));
-        java.log("[CableAV播放] Referer：" + referer);
+        java.log("[CableAV播放] 原始地址： " + originalUrl);
+        java.log("[CableAV播放] 视频类型： " + (isMRDS ? "MRDS" : (isAVJOY ? "AVJOY" : "普通视频")));
+        java.log("[CableAV播放] Referer： " + referer);
     } catch (ignored) {}
 
     return videoUrl + ",{\"headers\":" + JSON.stringify(playHeaders) + "}";
