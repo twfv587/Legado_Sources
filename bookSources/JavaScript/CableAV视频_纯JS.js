@@ -2811,35 +2811,6 @@ function extractVideoResource(html, pageUrlValue, depth) {
     return videoUrl + ",{\"headers\":" + JSON.stringify(playHeaders) + "}";
 }
 
-/*
- * CableAV KANAV HLS 专用分片代理适配器。
- *
- * 只对 /play/kanav/{id}.m3u8 声明适配器；普通 MRDS、AVJOY、MP4 等地址
- * 不返回适配器，继续使用 App 的通用播放与 HLS 恢复逻辑。
- * KANAV 分片请求由 App 匹配 /kanav/{cdn-host}/... 后转发到站点代理：
- * /play/kanav/{id}/seg.ts?u={Base64URL(原始分片地址)}
- */
-function getHlsAdapter(url, book, chapter) {
-    var mediaUrl = String(url || "").trim();
-
-    // App 传入的播放地址可能附带书源请求头扩展：URL,{"headers":{...}}
-    // 先剥离扩展部分，再识别 KANAV 播放列表 ID。
-    mediaUrl = mediaUrl.replace(/,\s*\{\s*"headers"\s*:[\s\S]*$/, "").trim();
-
-    var match = mediaUrl.match(/\/play\/kanav\/(\d+)\.m3u8(?:[?#]|$)/i);
-    if (!match) return null;
-
-    return {
-        protocol: "legado.hls-adapter",
-        version: 1,
-        adapterId: "cableav-kanav-segment-proxy",
-        matchUrlRegex: "^https?://[^?#]*/kanav/[^/]+/",
-        proxyUrlTemplate: ROOT_URL + "/play/kanav/{videoId}/seg.ts?u={urlBase64Url}",
-        videoId: match[1],
-        maxRetries: 1
-    };
-}
-
 function getChapters(book) {
     var url = String(book.bookUrl || "");
     var html = requestHtml(url);
